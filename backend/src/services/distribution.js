@@ -16,6 +16,11 @@ async function pickTelephonist(client) {
   const enabled = cfg.rows[0]?.value?.enabled !== false;
   if (!enabled) return null;
 
+  // החרגת טלפנים מוקפאים: אם is_frozen=TRUE - מחריגים, אלא אם תאריך ההפשרה
+  // (frozen_until) כבר חלף - אז הם נחשבים פעילים שוב אוטומטית.
+  // מכיוון שהחלוקה סופרת רק לידים שנקלטו *היום*, ברגע ההפשרה הספירה שלהם
+  // מתחילה מ-0 כמו של כולם - אין הצטברות חוב.
+  // החלוקה כוללת גם טלפנים וגם אחראי טלפנים (team_lead) - שניהם מקבלים לידים.
   const { rows } = await client.query(`
     SELECT u.id,
            COUNT(l.id) FILTER (
@@ -23,7 +28,9 @@ async function pickTelephonist(client) {
            ) AS today_count
     FROM users u
     LEFT JOIN leads l ON l.assigned_to = u.id
-    WHERE u.role = 'telephonist' AND u.is_active = TRUE
+    WHERE u.role IN ('telephonist', 'team_lead')
+      AND u.is_active = TRUE
+      AND (u.is_frozen = FALSE OR (u.frozen_until IS NOT NULL AND u.frozen_until < CURRENT_DATE))
     GROUP BY u.id
     ORDER BY today_count ASC, u.id ASC
   `);

@@ -14,10 +14,35 @@ export default function Users() {
   useEffect(() => { load(); }, []);
 
   const openNew = () => setModal({ editId: null, form: { ...EMPTY } });
+  // הקפאה מנוהלת בנפרד דרך toggleFreeze כדי לא לשמור ערך מיושן בשמירה רגילה.
   const openEdit = (u) => setModal({
     editId: u.id,
-    form: { name: u.name, email: u.email, password: '', role: u.role, phone: u.phone || '', is_active: u.is_active },
+    form: {
+      name: u.name, email: u.email, password: '', role: u.role,
+      phone: u.phone || '', is_active: u.is_active,
+    },
   });
+
+  const toggleFreeze = async (u) => {
+    const turningOn = !u.is_frozen;
+    let until = '';
+    let reason = '';
+    if (turningOn) {
+      until = window.prompt(
+        `הקפאה של ${u.name}.\nתאריך הפשרה אוטומטי (YYYY-MM-DD) - השאר ריק להקפאה ללא מועד:`,
+        ''
+      );
+      if (until === null) return; // משתמש ביטל
+      reason = window.prompt('סיבה (חופשה / מחלה / אחר):', 'חופשה') || '';
+    } else {
+      if (!window.confirm(`להפשיר את ${u.name} ולהחזיר לחלוקה האוטומטית?`)) return;
+    }
+    try {
+      await usersAPI.freeze(u.id, turningOn, until || null, reason);
+      toast.success(turningOn ? '🥶 הטלפן הוקפא' : '🔥 הטלפן הופשר');
+      load();
+    } catch (err) { toast.error(errMsg(err)); }
+  };
 
   const save = async () => {
     const { editId, form } = modal;
@@ -60,25 +85,43 @@ export default function Users() {
       <div className="table-wrap">
         <table>
           <thead>
-            <tr><th>שם</th><th>מייל</th><th>תפקיד</th><th>טלפון</th><th>לידים</th><th>פעיל</th><th></th></tr>
+            <tr><th>שם</th><th>מייל</th><th>תפקיד</th><th>טלפון</th><th>לידים</th><th>סטטוס</th><th></th></tr>
           </thead>
           <tbody>
-            {list.map((u) => (
-              <tr key={u.id}>
-                <td data-label="שם"><strong>{u.name}</strong></td>
-                <td data-label="מייל" dir="ltr">{u.email}</td>
-                <td data-label="תפקיד"><span className="role-pill">{ROLE_LABELS[u.role]}</span></td>
-                <td data-label="טלפון" dir="ltr">{u.phone || '—'}</td>
-                <td data-label="לידים">{u.leads_count}</td>
-                <td data-label="פעיל">{u.is_active ? '✓' : '—'}</td>
-                <td data-label="פעולות">
-                  <div className="row">
-                    <button className="btn btn-sm" onClick={() => openEdit(u)}>עריכה</button>
-                    <button className="btn btn-sm btn-danger" onClick={() => remove(u)}>מחק</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {list.map((u) => {
+              const frozenActive = u.is_frozen &&
+                (!u.frozen_until || new Date(u.frozen_until) >= new Date().setHours(0,0,0,0));
+              return (
+                <tr key={u.id}>
+                  <td data-label="שם"><strong>{u.name}</strong></td>
+                  <td data-label="מייל" dir="ltr">{u.email}</td>
+                  <td data-label="תפקיד"><span className="role-pill">{ROLE_LABELS[u.role]}</span></td>
+                  <td data-label="טלפון" dir="ltr">{u.phone || '—'}</td>
+                  <td data-label="לידים">{u.leads_count}</td>
+                  <td data-label="סטטוס">
+                    {!u.is_active ? '— מושבת —'
+                      : frozenActive ? (
+                        <span title={u.frozen_reason || ''}>
+                          ❄️ מוקפא
+                          {u.frozen_until ? ` עד ${String(u.frozen_until).slice(0, 10)}` : ''}
+                        </span>
+                      ) : '✓ פעיל'}
+                  </td>
+                  <td data-label="פעולות">
+                    <div className="row">
+                      <button className="btn btn-sm" onClick={() => openEdit(u)}>עריכה</button>
+                      {u.role === 'telephonist' && (
+                        <button className="btn btn-sm" onClick={() => toggleFreeze(u)}
+                          title={frozenActive ? 'הפשרה' : 'הקפאה זמנית'}>
+                          {frozenActive ? '🔥 הפשר' : '❄️ הקפא'}
+                        </button>
+                      )}
+                      <button className="btn btn-sm btn-danger" onClick={() => remove(u)}>מחק</button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -107,6 +150,7 @@ export default function Users() {
                   <select className="select" value={modal.form.role}
                     onChange={(e) => setF('role', e.target.value)}>
                     <option value="telephonist">טלפן</option>
+                    <option value="team_lead">אחראי טלפנים</option>
                     <option value="manager">מנהל</option>
                     <option value="super_admin">משתמש על</option>
                   </select>

@@ -17,5 +17,33 @@ ON CONFLICT (name) DO NOTHING;
 
 -- ---------- הגדרות ברירת מחדל ----------
 INSERT INTO settings (key, value) VALUES
-  ('distribution', '{"mode":"balanced","enabled":true}'::jsonb)
+  ('distribution', '{"mode":"balanced","enabled":true}'::jsonb),
+  ('auto_account', '{"enabled":false,"sendEmail":true,"enrollLearnDash":true}'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+
+-- ---------- תבניות וואטסאפ - ברירת מחדל ----------
+-- ניתנות לעריכה במסך ההגדרות. תומכות בפלייסהולדרים {name} {first_name} {course}.
+INSERT INTO whatsapp_templates (name, body, sort_order) VALUES
+  ('פתיחה ראשונית',
+   'שלום {first_name}, אני {agent_name} מהאקדמיה לתניא 🌿' || E'\n' ||
+   'ראיתי שהשארת פרטים אצלנו - מתי נוח לך לדבר על האפשרויות?',
+   1),
+  ('תיאום שיחה',
+   'היי {first_name}, ניסיתי לחזור אליך 📞' || E'\n' ||
+   'מתי שעה טובה לחזור? אשמח להתאים את עצמי לזמן שלך.',
+   2),
+  ('הזמנה ליום פתוח',
+   'שלום {first_name}! 🌟' || E'\n' ||
+   'אנחנו מקיימים יום פתוח קרוב - הזמנה אישית עבורך לחוויה היכרות עם האקדמיה.' || E'\n' ||
+   'אשמח לשלוח לך פרטים נוספים. רוצה?',
+   3),
+  ('פרטי קורס + הצטרפות',
+   'היי {first_name},' || E'\n' ||
+   'מצרף לך פרטים על הקורס {course} 📚' || E'\n' ||
+   'אני זמין לכל שאלה. נדבר?',
+   4),
+  ('סיכום שיחה + תזכורת',
+   'תודה על השיחה {first_name} 🙏' || E'\n' ||
+   'כפי שסיכמנו - אחזור אליך בקרוב. אם בינתיים עולות שאלות, אני כאן.',
+   5)
+ON CONFLICT DO NOTHING;

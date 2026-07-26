@@ -29,5 +29,8 @@ function authorize(...roles) {
 /** קיצורים נפוצים */
 const isManager = authorize('manager', 'super_admin');
 const isSuperAdmin = authorize('super_admin');
+// אחראי טלפנים נחשב כמנהל לצורכי צפייה (רואה את כל הלידים, דשבורד, דוחות)
+// אבל לא לעריכת הגדרות / משתמשים / סטטוסים.
+const isManagerOrLead = authorize('team_lead', 'manager', 'super_admin');
 
-module.exports = { authenticate, authorize, isManager, isSuperAdmin };
+module.exports = { authenticate, authorize, isManager, isManagerOrLead, isSuperAdmin };

@@ -1,28 +1,70 @@
 /**
  * ייבוא/ייצוא לידים מקובצי Excel.
+ *
+ * תומך ב-27 העמודות של המערכת הישנה + השדות החדשים.
+ * שמות שדות במערכת הם באנגלית, התאמה לשמות בעברית נעשית דרך FIELD_LABELS + HEADER_ALIASES.
  */
 const XLSX = require('xlsx');
 
-// מיפוי שם-שדה במערכת -> כותרת בעברית בקובץ
+// מיפוי שם-שדה במערכת -> כותרת בעברית בקובץ ייצוא
 const FIELD_LABELS = {
-  name: 'שם',
-  phone: 'טלפון',
-  email: 'מייל',
-  status: 'סטטוס',
+  // זהות
+  first_name: 'שם פרטי',
+  last_name: 'שם משפחה',
+  name: 'שם מלא',
+  student_name: 'תלמיד',
+  gender: 'מין',
+
+  // צור קשר
+  phone: 'טלפון נייד',
+  email: 'כתובת אימייל',
+
+  // סיווג ליד
+  source: 'מקור הליד / אופן הגעה',
+  customer_status: 'סטטוס לקוח',
+  cycle: 'מחזור',
+  status: 'סטטוס תהליך',
+
+  // הערות
   notes: 'הערות',
-  source: 'מקור',
-  utm_source: 'UTM Source',
-  utm_medium: 'UTM Medium',
-  utm_campaign: 'UTM Campaign',
+  payment_notes: 'הערות תשלום',
+
+  // תשלום
+  amount_paid: 'כמה שילם',
+  payment_period: 'תקופת התשלום',
+  invoice_amount: 'סכום לחשבונית',
+  next_billing_date: 'תאריך חיוב הבא',
+
+  // פורמט קורס
+  is_frontal: 'פורנטלי',
+  is_zoom: 'זום',
+  is_monthly: 'חודשי',
+
+  // UTM
+  utm_source: 'מקור תנועה',
+  utm_medium: 'אמצעי הגעה',
+  utm_campaign: 'קמפיין',
   utm_term: 'UTM Term',
   utm_content: 'UTM Content',
-  assigned_to_name: 'טלפן מטפל',
+
+  // ניהול
+  assigned_to_name: 'איש הצוות האחראי',
+  next_action: 'הפעולה הבאה',
+  group_assignment: 'שיוך לקבוצות',
+  active_group_assignment: 'שיוך לקבוצות פעילות',
+
+  // אירועים
   attended_open_day: 'יום פתוח',
   attended_webinar: 'וובינר',
   webinar_minutes: 'דקות בוובינר',
+
+  // לקוח
   is_customer: 'רכש',
   course_name: 'קורס',
-  created_at: 'נרשם בתאריך',
+  purchased_at: 'תאריך רכישה',
+
+  // מטא
+  created_at: 'נוצר בתאריך',
   updated_at: 'עדכון אחרון',
 };
 
@@ -32,11 +74,49 @@ for (const [field, label] of Object.entries(FIELD_LABELS)) {
   HEADER_ALIASES[label.toLowerCase()] = field;
   HEADER_ALIASES[field.toLowerCase()] = field;
 }
+// כינויים נוספים נפוצים
 Object.assign(HEADER_ALIASES, {
-  'שם מלא': 'name', 'name': 'name', 'full name': 'name',
-  'נייד': 'phone', 'טלפון נייד': 'phone', 'מספר': 'phone', 'phone number': 'phone',
-  'אימייל': 'email', 'דוא"ל': 'email', 'דואל': 'email', 'e-mail': 'email',
-  'הערה': 'notes', 'comment': 'notes', 'comments': 'notes',
+  // שם
+  'שם': 'name',
+  'שם פרטי': 'first_name',
+  'שם משפחה': 'last_name',
+  'full name': 'name',
+  'first name': 'first_name',
+  'last name': 'last_name',
+
+  // טלפון
+  'טלפון': 'phone',
+  'נייד': 'phone',
+  'מספר': 'phone',
+  'phone number': 'phone',
+  'mobile': 'phone',
+
+  // מייל
+  'מייל': 'email',
+  'אימייל': 'email',
+  'דוא"ל': 'email',
+  'דואל': 'email',
+  'e-mail': 'email',
+
+  // הערות
+  'הערה': 'notes',
+  'comment': 'notes',
+  'comments': 'notes',
+
+  // סטטוס
+  'סטטוס': 'status',
+  'סטטוס תהליך': 'status',
+
+  // טלפן
+  'טלפן': 'assigned_to_name',
+  'טלפן מטפל': 'assigned_to_name',
+  'איש הצוות האחראי': 'assigned_to_name',
+  'אחראי': 'assigned_to_name',
+
+  // תשלום
+  'שילם': 'amount_paid',
+  'סכום ששולם': 'amount_paid',
+  'תאריך חיוב': 'next_billing_date',
 });
 
 /** קורא buffer של xlsx/csv ומחזיר { headers, rows } כאשר rows הם אובייקטים גולמיים */
@@ -56,7 +136,36 @@ function mapRow(rawRow, columnMap) {
     if (!field) field = HEADER_ALIASES[String(header).trim().toLowerCase()];
     if (field && field !== '__ignore__') out[field] = value;
   }
+  // אם יש first_name + last_name ואין name - נחבר אותם
+  if (!out.name && (out.first_name || out.last_name)) {
+    out.name = [out.first_name, out.last_name].filter(Boolean).join(' ').trim();
+  }
   return out;
+}
+
+/** ממיר ערך טקסט/בוליאני ל-boolean (כן/לא/V וכו') */
+function parseBool(v) {
+  if (v == null || v === '') return false;
+  if (typeof v === 'boolean') return v;
+  const s = String(v).trim().toLowerCase();
+  return ['1', 'true', 'כן', 'yes', 'y', 'v', '✓', '✔'].includes(s);
+}
+
+/** ממיר ערך לתאריך או מחזיר null */
+function parseDate(v) {
+  if (!v) return null;
+  if (v instanceof Date) return v;
+  const s = String(v).trim();
+  if (!s) return null;
+  // פורמט dd/mm/yyyy או dd.mm.yyyy
+  const m = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
+  if (m) {
+    let [, d, mo, y] = m;
+    if (y.length === 2) y = '20' + y;
+    return new Date(`${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`);
+  }
+  const dt = new Date(s);
+  return isNaN(dt) ? null : dt;
 }
 
 /** בונה workbook של לידים לייצוא. fields = רשימת שמות שדות שנבחרו לייצוא */
@@ -68,6 +177,7 @@ function buildLeadsWorkbook(leads, fields) {
     for (const f of cols) {
       let v = lead[f];
       if (typeof v === 'boolean') v = v ? 'כן' : 'לא';
+      if (v instanceof Date) v = v.toISOString().slice(0, 10);
       if (v == null) v = '';
       row[FIELD_LABELS[f]] = v;
     }
@@ -79,4 +189,12 @@ function buildLeadsWorkbook(leads, fields) {
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
 }
 
-module.exports = { FIELD_LABELS, parseBuffer, mapRow, buildLeadsWorkbook };
+module.exports = {
+  FIELD_LABELS,
+  HEADER_ALIASES,
+  parseBuffer,
+  mapRow,
+  parseBool,
+  parseDate,
+  buildLeadsWorkbook,
+};

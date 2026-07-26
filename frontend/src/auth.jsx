@@ -44,6 +44,7 @@ export function useAuth() {
 // תוויות התפקידים בעברית
 export const ROLE_LABELS = {
   telephonist: 'טלפן',
+  team_lead: 'אחראי טלפנים',
   manager: 'מנהל',
   super_admin: 'משתמש על',
 };

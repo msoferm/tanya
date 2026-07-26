@@ -6,16 +6,29 @@ const config = require('./config');
 
 const app = express();
 
+// Cloud Functions עומדים מאחורי Google Cloud Load Balancer.
+// trust proxy מאפשר ל-Express לקרוא X-Forwarded-Proto -> req.protocol יחזיר 'https'.
+// קריטי לבניית URL ה-webhook ש-CardCom יקרא אליו.
+app.set('trust proxy', true);
+
 app.use(helmet());
+// CORS דינמי: הפרונט הראשי + דומיינים מורשים לטופס הציבורי (tanya.academy וכד').
+// שאר ה-API דורש JWT ממילא, אז גם אם דומיין חיצוני יקבל CORS-OK הוא יידחה ב-401.
 app.use(cors({
-  origin: config.corsOrigin,
+  origin: (origin, cb) => {
+    if (!origin) return cb(null, true); // server-to-server / curl
+    if (origin === config.corsOrigin) return cb(null, true);
+    if (config.publicForm.allowedOrigins.includes(origin)) return cb(null, true);
+    cb(null, false);
+  },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 app.use(morgan('dev'));
 // וובהוקים של אלמנטור נשלחים לרוב כ-form-urlencoded
-app.use(express.json({ limit: '5mb' }));
-app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+// גבול 12MB - מאפשר העלאת קבצי סילבוס (base64) במרכז "שימושי" עד ~8MB
+app.use(express.json({ limit: '12mb' }));
+app.use(express.urlencoded({ extended: true, limit: '12mb' }));
 
 // נתיבים
 app.use('/api/auth', require('./routes/auth'));
@@ -26,6 +39,12 @@ app.use('/api/statuses', require('./routes/statuses'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/import-export', require('./routes/importExport'));
 app.use('/api/integrations', require('./routes/integrations'));
+app.use('/api/whatsapp-templates', require('./routes/whatsappTemplates'));
+app.use('/api/calendar', require('./routes/calendar'));
+app.use('/api/messages', require('./routes/messages'));
+app.use('/api/reports', require('./routes/reports'));
+app.use('/api/payments', require('./routes/payments'));
+app.use('/api/useful', require('./routes/useful'));
 app.use('/api/webhooks', require('./routes/webhooks'));
 
 app.get('/health', (req, res) => {

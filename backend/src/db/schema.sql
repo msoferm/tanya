@@ -14,12 +14,18 @@ CREATE TABLE IF NOT EXISTS users (
   email         VARCHAR(160) NOT NULL UNIQUE,
   password_hash VARCHAR(200) NOT NULL,
   role          VARCHAR(20)  NOT NULL DEFAULT 'telephonist'
-                CHECK (role IN ('telephonist', 'manager', 'super_admin')),
+                CHECK (role IN ('telephonist', 'team_lead', 'manager', 'super_admin')),
   phone         VARCHAR(40),
   is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
+-- עדכון אילוץ ה-role לתמיכה ב-team_lead על DB קיים
+DO $$ BEGIN
+  ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+  ALTER TABLE users ADD CONSTRAINT users_role_check
+    CHECK (role IN ('telephonist', 'team_lead', 'manager', 'super_admin'));
+EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
 -- ---------- סטטוסים של לקוח (ניתנים ליצירה חופשית) ----------
 CREATE TABLE IF NOT EXISTS lead_statuses (
@@ -128,3 +134,218 @@ CREATE TABLE IF NOT EXISTS distribution_state (
   CHECK (id = 1)
 );
 INSERT INTO distribution_state (id) VALUES (1) ON CONFLICT DO NOTHING;
+
+-- ---------- תבניות הודעות וואטסאפ ----------
+-- ניתן להוסיף פלייסהולדרים: {name}, {first_name}, {course}
+CREATE TABLE IF NOT EXISTS whatsapp_templates (
+  id          SERIAL PRIMARY KEY,
+  name        VARCHAR(120) NOT NULL UNIQUE,
+  body        TEXT         NOT NULL,
+  sort_order  INTEGER      NOT NULL DEFAULT 0,
+  is_active   BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+-- בטיחות לגבי DBs קיימים שבהם הטבלה כבר נוצרה ללא UNIQUE
+DO $$ BEGIN
+  ALTER TABLE whatsapp_templates ADD CONSTRAINT whatsapp_templates_name_key UNIQUE (name);
+EXCEPTION WHEN duplicate_object THEN NULL;
+              WHEN duplicate_table  THEN NULL;
+END $$;
+
+-- ---------- עסקאות סליקה (CardCom) ----------
+-- כל ניסיון סליקה נשמר כאן: pending → success/failed.
+-- בעת קבלת webhook מ-CardCom השורה מתעדכנת עם פרטי הסליקה.
+CREATE TABLE IF NOT EXISTS transactions (
+  id                SERIAL PRIMARY KEY,
+  lead_id           INTEGER REFERENCES leads(id) ON DELETE SET NULL,
+  created_by        INTEGER REFERENCES users(id) ON DELETE SET NULL,
+
+  -- פרטי העסקה שהוגדרה ע"י הטלפן
+  amount            NUMERIC(10, 2) NOT NULL,
+  num_payments      INTEGER        NOT NULL DEFAULT 1,
+  currency          VARCHAR(10)    NOT NULL DEFAULT 'ILS',
+  description       VARCHAR(200),
+  ld_course_id      BIGINT,                       -- קורס LearnDash לשיוך אוטומטי בהצלחה
+
+  -- זיהוי מול CardCom
+  provider          VARCHAR(40)    NOT NULL DEFAULT 'cardcom',
+  lp_id             VARCHAR(100),                 -- LowProfileId שמחזירה CardCom
+  payment_url       TEXT,                         -- ה-URL ל-iframe / לשליחה ללקוח
+  status            VARCHAR(20)    NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending','success','failed','canceled','expired')),
+
+  -- תוצאות שמתקבלות ב-webhook
+  approval_number   VARCHAR(40),
+  last_4            VARCHAR(8),
+  card_brand        VARCHAR(40),
+  invoice_number    VARCHAR(40),                  -- מספר חשבונית שהפיקה CardCom
+  invoice_url       TEXT,                         -- קישור לחשבונית מודפסת ב-CardCom
+  error_message     TEXT,
+  raw_response      JSONB,                        -- תיעוד מלא מ-CardCom לדיבוג
+
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  paid_at           TIMESTAMPTZ,
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_transactions_lead   ON transactions (lead_id);
+CREATE INDEX IF NOT EXISTS idx_transactions_status ON transactions (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_lp_id  ON transactions (lp_id);
+
+-- ---------- מיפוי מוצרים ל-קורסים ב-LearnDash ----------
+-- כשמגיעה הזמנת WooCommerce, לפי product_id מצרפים את הקורס המתאים ללקוח
+CREATE TABLE IF NOT EXISTS course_mapping (
+  id              SERIAL PRIMARY KEY,
+  wc_product_id   BIGINT  NOT NULL UNIQUE,
+  ld_course_id    BIGINT  NOT NULL,
+  course_label    VARCHAR(200),
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- ALTERים idempotent למבני נתונים מתפתחים ----------
+-- הקפאה ידנית של טלפנים (חופשה / יציאה זמנית מהחלוקה האוטומטית)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_frozen     BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS frozen_until  DATE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS frozen_reason VARCHAR(200);
+
+-- ---------- שדות נוספים מהמערכת הישנה ----------
+-- שם פרטי + שם משפחה (מעודכן גם name המאוחד אם מסופקים)
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS first_name        VARCHAR(80);
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS last_name         VARCHAR(80);
+-- שם התלמיד (לעיתים שונה משם הליד עצמו)
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS student_name      VARCHAR(160);
+-- מין (זכר/נקבה)
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS gender            VARCHAR(20);
+-- מחזור (לאיזה מחזור של הקורס שייך)
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS cycle             VARCHAR(80);
+-- סטטוס לקוח (פעיל/בוגר/לא פעיל) - בנוסף לסטטוס תהליך המכירה ב-status_id
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS customer_status   VARCHAR(80);
+-- פרטי תשלום
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS payment_notes     TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS amount_paid       NUMERIC(10, 2);
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS payment_period    VARCHAR(60);
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS invoice_amount    NUMERIC(10, 2);
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS next_billing_date DATE;
+-- פורמט הקורס שהלקוח נרשם אליו
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS is_frontal        BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS is_zoom           BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS is_monthly        BOOLEAN NOT NULL DEFAULT FALSE;
+-- הפעולה הבאה שצריך לבצע על הליד
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS next_action       TEXT;
+-- שיוך לקבוצות (לימוד / וואטסאפ / מייל)
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS group_assignment        TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS active_group_assignment TEXT;
+-- שם הטופס באלמנטור שממנו הגיע הליד (מוצג בטבלה במקום "מחזור")
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS form_name         VARCHAR(200);
+-- תשובת הליד לשדה "אני רוצה להירשם ל..." בטופס (סיבת ההרשמה / תחום עניין)
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS interest          VARCHAR(300);
+
+-- ---------- הודעות פנימיות בין משתמשים ----------
+-- DM בין משתמשים. אופציונלית אפשר לקשר הודעה לליד ספציפי (lead_id).
+CREATE TABLE IF NOT EXISTS messages (
+  id           SERIAL PRIMARY KEY,
+  from_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lead_id      INTEGER REFERENCES leads(id) ON DELETE SET NULL,
+  body         TEXT NOT NULL,
+  read_at      TIMESTAMPTZ,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_messages_to_unread ON messages (to_user_id) WHERE read_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages (from_user_id, to_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_messages_lead ON messages (lead_id) WHERE lead_id IS NOT NULL;
+ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
+
+-- ---------- אירועים בלוח שנה משותף ----------
+-- אירועים שכל המשתמשים רואים בדשבורד (ימי פתוחים, וובינרים, ישיבות צוות, וכו')
+CREATE TABLE IF NOT EXISTS calendar_events (
+  id          SERIAL PRIMARY KEY,
+  title       VARCHAR(200) NOT NULL,
+  description TEXT,
+  start_at    TIMESTAMPTZ NOT NULL,
+  end_at      TIMESTAMPTZ,
+  color       VARCHAR(20)  NOT NULL DEFAULT '#079965',
+  all_day     BOOLEAN      NOT NULL DEFAULT FALSE,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  -- אם owner_id IS NULL = אירוע כללי (כולם רואים).
+  -- אחרת = אירוע אישי שרק הבעלים והאדמין רואים.
+  owner_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS owner_id INTEGER REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_calendar_events_start ON calendar_events (start_at);
+CREATE INDEX IF NOT EXISTS idx_calendar_events_owner ON calendar_events (owner_id);
+
+-- ---------- ליד כפול (duplicate of original) ----------
+-- כשמגיע webhook עם מייל/טלפון שכבר קיימים, אנחנו יוצרים ליד חדש (לא מעדכנים בלבד)
+-- ושומרים כאן את ה-id של הליד המקורי, כדי שאפשר יהיה לסמן זאת בממשק.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS duplicate_of INTEGER REFERENCES leads(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_leads_duplicate_of ON leads (duplicate_of);
+
+-- מחיקת אינדקסי הייחודיות הישנים והחלפתם באינדקסים שלא חלים על שכפולים
+DROP INDEX IF EXISTS uniq_leads_phone;
+DROP INDEX IF EXISTS uniq_leads_email;
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_leads_phone
+  ON leads (phone_normalized)
+  WHERE phone_normalized IS NOT NULL AND duplicate_of IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_leads_email
+  ON leads (lower(email))
+  WHERE email IS NOT NULL AND email <> '' AND duplicate_of IS NULL;
+
+-- ---------- מרכז "שימושי" (למנהלים) ----------
+-- קבצי סילבוס/חומרים - התוכן נשמר ישירות ב-DB (bytea) כדי להיות עצמאי
+-- מסביבת Cloud Functions חסרת דיסק קבוע. מתאים לקבצים עד ~8MB.
+CREATE TABLE IF NOT EXISTS useful_files (
+  id          SERIAL PRIMARY KEY,
+  title       VARCHAR(200),
+  filename    VARCHAR(300) NOT NULL,
+  mime_type   VARCHAR(120),
+  size_bytes  INTEGER,
+  content     BYTEA NOT NULL,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_useful_files_created ON useful_files (created_at DESC);
+
+-- לינקים שימושיים
+CREATE TABLE IF NOT EXISTS useful_links (
+  id          SERIAL PRIMARY KEY,
+  title       VARCHAR(200) NOT NULL,
+  url         TEXT NOT NULL,
+  note        TEXT,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_useful_links_created ON useful_links (created_at DESC);
+
+-- פתקים ותזכורות כלליים (לא קשורים לליד ספציפי)
+CREATE TABLE IF NOT EXISTS useful_notes (
+  id          SERIAL PRIMARY KEY,
+  body        TEXT NOT NULL,
+  remind_at   TIMESTAMPTZ,
+  is_done     BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_useful_notes_created ON useful_notes (created_at DESC);
+
+-- ---------- אבטחה: הפעלת RLS על כל הטבלאות ----------
+-- חוסם גישה ישירה דרך PostgREST של Supabase (anon/authenticated keys).
+-- השרת שלנו מתחבר עם user 'postgres' שעוקף RLS אוטומטית, אז זה לא משפיע
+-- על תפקוד המערכת. ללא RLS, מישהו עם מפתח Supabase הציבורי היה יכול
+-- לקרוא ולכתוב ישירות לטבלאות ולעקוף את ה-API שלנו (כולל לזהות סיסמאות).
+ALTER TABLE users               ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lead_statuses       ENABLE ROW LEVEL SECURITY;
+ALTER TABLE leads               ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reminders           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lead_history        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE import_logs         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE settings            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE distribution_state  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE whatsapp_templates  ENABLE ROW LEVEL SECURITY;
+ALTER TABLE course_mapping      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE transactions        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE useful_files        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE useful_links        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE useful_notes        ENABLE ROW LEVEL SECURITY;

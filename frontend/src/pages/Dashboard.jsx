@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { dashboardAPI, errMsg } from '../api';
 import { useToast } from '../components/Toast.jsx';
+import CalendarWidget from '../components/CalendarWidget.jsx';
 
 export default function Dashboard() {
   const toast = useToast();
@@ -41,6 +42,8 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
+
+      <CalendarWidget />
 
       <div className="dash-grid">
         <div className="card">

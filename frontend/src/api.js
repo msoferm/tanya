@@ -63,10 +63,34 @@ export const usersAPI = {
   create: (data) => api.post('/users', data),
   update: (id, data) => api.put(`/users/${id}`, data),
   remove: (id) => api.delete(`/users/${id}`),
+  freeze: (id, frozen, until, reason) =>
+    api.post(`/users/${id}/freeze`, { frozen, until, reason }),
 };
 
 export const dashboardAPI = {
   stats: () => api.get('/dashboard/stats'),
+};
+
+export const reportsAPI = {
+  telephonists: (period = 'month') =>
+    api.get('/reports/telephonists', { params: { period } }),
+};
+
+export const calendarAPI = {
+  list: (params) => api.get('/calendar', { params }),
+  create: (data) => api.post('/calendar', data),
+  update: (id, data) => api.put(`/calendar/${id}`, data),
+  remove: (id) => api.delete(`/calendar/${id}`),
+};
+
+export const messagesAPI = {
+  conversations: () => api.get('/messages/conversations'),
+  unreadCount: () => api.get('/messages/unread-count'),
+  withUser: (userId) => api.get(`/messages/with/${userId}`),
+  forLead: (leadId) => api.get(`/messages/lead/${leadId}`),
+  send: (data) => api.post('/messages', data),
+  markRead: (userId) => api.post(`/messages/mark-read/${userId}`),
+  remove: (id) => api.delete(`/messages/${id}`),
 };
 
 export const importExportAPI = {
@@ -96,10 +120,54 @@ export const integrationsAPI = {
   status: () => api.get('/integrations/status'),
   wcTest: () => api.post('/integrations/woocommerce/test'),
   wcSync: (days) => api.post('/integrations/woocommerce/sync', { days }),
-  createAccount: (leadId, courseName) =>
-    api.post(`/integrations/leads/${leadId}/create-account`, { courseName }),
+  createAccount: (leadId, payload) =>
+    api.post(`/integrations/leads/${leadId}/create-account`, payload),
   getDistribution: () => api.get('/integrations/distribution'),
   setDistribution: (enabled) => api.put('/integrations/distribution', { enabled }),
+  // LearnDash + auto-account
+  ldTest: () => api.post('/integrations/learndash/test'),
+  ldCourses: () => api.get('/integrations/learndash/courses'),
+  getAutoAccount: () => api.get('/integrations/auto-account'),
+  setAutoAccount: (data) => api.put('/integrations/auto-account', data),
+  // CardCom
+  cardcomTest: () => api.post('/integrations/cardcom/test'),
+  // מיפוי מוצרים → קורסים
+  listCourseMapping: () => api.get('/integrations/course-mapping'),
+  saveCourseMapping: (data) => api.post('/integrations/course-mapping', data),
+  removeCourseMapping: (id) => api.delete(`/integrations/course-mapping/${id}`),
+};
+
+export const whatsappAPI = {
+  list: () => api.get('/whatsapp-templates'),
+  listAll: () => api.get('/whatsapp-templates/all'),
+  create: (data) => api.post('/whatsapp-templates', data),
+  update: (id, data) => api.put(`/whatsapp-templates/${id}`, data),
+  remove: (id) => api.delete(`/whatsapp-templates/${id}`),
+};
+
+export const usefulAPI = {
+  // קבצים
+  listFiles: () => api.get('/useful/files'),
+  uploadFile: (data) => api.post('/useful/files', data),
+  downloadFile: (id) => api.get(`/useful/files/${id}/download`, { responseType: 'blob' }),
+  removeFile: (id) => api.delete(`/useful/files/${id}`),
+  // לינקים
+  listLinks: () => api.get('/useful/links'),
+  createLink: (data) => api.post('/useful/links', data),
+  updateLink: (id, data) => api.put(`/useful/links/${id}`, data),
+  removeLink: (id) => api.delete(`/useful/links/${id}`),
+  // פתקים ותזכורות
+  listNotes: () => api.get('/useful/notes'),
+  createNote: (data) => api.post('/useful/notes', data),
+  updateNote: (id, data) => api.put(`/useful/notes/${id}`, data),
+  removeNote: (id) => api.delete(`/useful/notes/${id}`),
+};
+
+export const paymentsAPI = {
+  create: (data) => api.post('/payments/create', data),
+  list: (params) => api.get('/payments', { params }),
+  get: (id) => api.get(`/payments/${id}`),
+  refresh: (id) => api.post(`/payments/${id}/refresh`),
 };
 
 export default api;

@@ -206,6 +206,39 @@ tbody tr.selected { background: var(--green-light); }
 }
 .modal-close { background: none; border: none; font-size: 22px; color: var(--gray-500); }
 
+/* ===== לשוניות (מודאל ליד + מרכז שימושי) ===== */
+.tab-bar {
+  display: flex; gap: 4px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--gray-200);
+  padding: 0 20px; background: var(--gray-50);
+}
+.tab-bar.sticky { position: sticky; top: 0; z-index: 5; }
+.tab-btn {
+  background: none; border: none; cursor: pointer;
+  padding: 12px 14px; font-size: 13px; font-weight: 600;
+  color: var(--gray-500); border-bottom: 3px solid transparent;
+  white-space: nowrap;
+}
+.tab-btn:hover { color: var(--gray-900); }
+.tab-btn.active { color: var(--green); border-bottom-color: var(--green); }
+
+.useful-tabs {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.useful-tab {
+  background: #fff; border: 1px solid var(--gray-300); cursor: pointer;
+  padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  color: var(--gray-700); box-shadow: var(--shadow);
+}
+.useful-tab.active { background: var(--green); color: #fff; border-color: var(--green); }
+
+.useful-list { list-style: none; margin-top: 6px; }
+.useful-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 6px; border-bottom: 1px solid var(--gray-100);
+}
+.useful-item:last-child { border-bottom: none; }
+
 /* ===== מסך התחברות ===== */
 .login-screen {
   min-height: 100vh; display: flex; align-items: center; justify-content: center;

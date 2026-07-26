@@ -1,5 +1,5 @@
 const express = require('express');
-const multer = require('multer');
+const Busboy = require('busboy');
 const db = require('../db');
 const { authenticate, isManager, isSuperAdmin } = require('../middleware/auth');
 const { parseBuffer, mapRow, buildLeadsWorkbook, FIELD_LABELS } = require('../services/excel');
@@ -9,10 +9,47 @@ const { normalizePhone } = require('../utils/phone');
 const router = express.Router();
 router.use(authenticate);
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
-});
+/**
+ * Parser למולטיפארט מותאם ל-Firebase Functions / Cloud Run.
+ * multer לא עובד שם בגלל שהבodi כבר נצרך - חייבים להשתמש ב-req.rawBody.
+ * מחזיר { file: { originalname, buffer, mimetype }, fields: { key: value } }
+ */
+function parseMultipart(req) {
+  return new Promise((resolve, reject) => {
+    let bb;
+    try {
+      bb = Busboy({ headers: req.headers, limits: { fileSize: 20 * 1024 * 1024 } });
+    } catch (e) { return reject(e); }
+
+    const fields = {};
+    let file = null;
+
+    bb.on('file', (name, stream, info) => {
+      const chunks = [];
+      stream.on('data', (c) => chunks.push(c));
+      stream.on('limit', () => reject(new Error('הקובץ גדול מדי (מקס 20MB)')));
+      stream.on('end', () => {
+        file = {
+          fieldname: name,
+          buffer: Buffer.concat(chunks),
+          originalname: info.filename || 'upload.xlsx',
+          mimetype: info.mimeType || 'application/octet-stream',
+        };
+      });
+    });
+    bb.on('field', (name, val) => { fields[name] = val; });
+    bb.on('error', reject);
+    bb.on('close', () => resolve({ file, fields }));
+
+    // Firebase מספקים את הbody הגולמי ב-req.rawBody.
+    // נופלים ל-pipe(bb) אם זה רץ מקומית עם express רגיל.
+    if (req.rawBody) {
+      bb.end(req.rawBody);
+    } else {
+      req.pipe(bb);
+    }
+  });
+}
 
 /** רשימת השדות הזמינים לייבוא/ייצוא */
 router.get('/fields', (req, res) => {
@@ -24,21 +61,26 @@ router.get('/fields', (req, res) => {
  * שדות: file, columnMap (JSON), dryRun ('true' לתצוגה מקדימה), autoAssign
  * dryRun=true -> מנתח ומחזיר אילו שורות ייובאו ואילו ייחסמו, ללא שמירה.
  */
-router.post('/import', isSuperAdmin, upload.single('file'), async (req, res, next) => {
-  const client = await db.getClient();
+router.post('/import', isSuperAdmin, async (req, res, next) => {
+  let client;
   try {
-    if (!req.file) return res.status(400).json({ error: 'לא צורף קובץ' });
-    const dryRun = req.body.dryRun === 'true';
-    const autoAssign = req.body.autoAssign === 'true';
-    const columnMap = req.body.columnMap ? JSON.parse(req.body.columnMap) : null;
+    // פרסור multipart עם תמיכה ב-Firebase Cloud Run (req.rawBody)
+    const { file, fields } = await parseMultipart(req);
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      return res.status(400).json({ error: 'לא צורף קובץ' });
+    }
+    const dryRun = fields.dryRun === 'true';
+    const autoAssign = fields.autoAssign === 'true';
+    const columnMap = fields.columnMap ? JSON.parse(fields.columnMap) : null;
 
-    const { headers, rows } = parseBuffer(req.file.buffer);
+    client = await db.getClient();
+    const { headers, rows } = parseBuffer(file.buffer);
 
     // מיפוי סטטוסים ומשתמשים לפי שם
     const statusRows = (await client.query(`SELECT id, name FROM lead_statuses`)).rows;
     const statusByName = new Map(statusRows.map((s) => [s.name.trim().toLowerCase(), s.id]));
     const userRows = (await client.query(
-      `SELECT id, name FROM users WHERE role = 'telephonist'`
+      `SELECT id, name FROM users WHERE role IN ('telephonist', 'team_lead')`
     )).rows;
     const userByName = new Map(userRows.map((u) => [u.name.trim().toLowerCase(), u.id]));
 
@@ -107,16 +149,16 @@ router.post('/import', isSuperAdmin, upload.single('file'), async (req, res, nex
     await client.query(
       `INSERT INTO import_logs (user_id, filename, total_rows, imported, skipped, errors)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [req.user.id, req.file.originalname, report.total, report.imported,
+      [req.user.id, file.originalname, report.total, report.imported,
        report.skipped, JSON.stringify(report.errors)]
     );
     await client.query('COMMIT');
     res.json(report);
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     next(err);
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 

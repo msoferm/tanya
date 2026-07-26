@@ -1,21 +1,35 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { leadsAPI, statusesAPI, usersAPI, errMsg } from '../api';
 import { useAuth } from '../auth.jsx';
 import { useToast } from '../components/Toast.jsx';
 import LeadModal from '../components/LeadModal.jsx';
 
+// ברירת מחדל: לא מציג לקוחות (הם בלשונית "לקוחות" הנפרדת).
+// המשתמש יכול לבחור "הכל" או "לקוחות בלבד" בסינון.
 const BLANK_FILTERS = {
-  q: '', status_id: '', assigned_to: '', source: '', is_customer: '',
+  q: '', status_id: '', assigned_to: '', source: '', is_customer: 'false',
   attended_webinar: '', attended_open_day: '', date_from: '', date_to: '',
   sort: 'created_desc',
 };
+
+/** מאתחל את הסינון מפרמטרי URL (?assigned_to=5&status_id=2 וכו') */
+function filtersFromUrl(searchParams) {
+  const initial = { ...BLANK_FILTERS };
+  for (const key of Object.keys(BLANK_FILTERS)) {
+    const v = searchParams.get(key);
+    if (v != null && v !== '') initial[key] = v;
+  }
+  return initial;
+}
 
 export default function Leads() {
   const { user } = useAuth();
   const toast = useToast();
   const canAssign = user.role !== 'telephonist';
+  const [searchParams] = useSearchParams();
 
-  const [filters, setFilters] = useState(BLANK_FILTERS);
+  const [filters, setFilters] = useState(() => filtersFromUrl(searchParams));
   const [data, setData] = useState({ leads: [], total: 0, page: 1, limit: 50 });
   const [statuses, setStatuses] = useState([]);
   const [agents, setAgents] = useState([]);
@@ -130,12 +144,12 @@ export default function Leads() {
           </div>
         )}
         <div className="field">
-          <label>רכשו</label>
+          <label>תצוגה</label>
           <select className="select" value={filters.is_customer}
             onChange={(e) => setFilter('is_customer', e.target.value)}>
-            <option value="">הכל</option>
-            <option value="true">רכשו בלבד</option>
-            <option value="false">לא רכשו</option>
+            <option value="false">לידים פתוחים</option>
+            <option value="">כולל לקוחות</option>
+            <option value="true">לקוחות בלבד</option>
           </select>
         </div>
         <div className="field">
@@ -202,22 +216,22 @@ export default function Leads() {
                 checked={data.leads.length > 0 && selected.size === data.leads.length}
                 onChange={toggleAll} /></th>
               <th>שם</th>
-              <th>טלפון</th>
               <th>מייל</th>
+              <th>טלפון</th>
               <th>סטטוס</th>
+              <th>טופס</th>
               <th>מקור</th>
               {canAssign && <th>טלפן</th>}
               <th>נרשם</th>
               <th>עודכן</th>
-              <th>רכש</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan="11" className="table-empty">טוען...</td></tr>
+              <tr><td colSpan={canAssign ? 10 : 9} className="table-empty">טוען...</td></tr>
             ) : data.leads.length === 0 ? (
-              <tr><td colSpan="11" className="table-empty">לא נמצאו לידים</td></tr>
+              <tr><td colSpan={canAssign ? 10 : 9} className="table-empty">לא נמצאו לידים</td></tr>
             ) : data.leads.map((l) => (
               <tr key={l.id} className={selected.has(l.id) ? 'selected' : ''}
                 onClick={() => setModal({ leadId: l.id })} style={{ cursor: 'pointer' }}>
@@ -225,7 +239,28 @@ export default function Leads() {
                   <input type="checkbox" checked={selected.has(l.id)}
                     onChange={() => toggleSelect(l.id)} />
                 </td>
-                <td data-label="שם"><strong>{l.name || '—'}</strong></td>
+                <td data-label="שם" style={{ fontWeight: 600 }}>
+                  {l.name || '—'}
+                  {l.duplicate_of && (
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        marginInlineStart: 6,
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        background: '#fef3c7',
+                        color: '#92400e',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        border: '1px solid #fbbf24',
+                      }}
+                      title="שליחה חוזרת של לקוח קיים במערכת"
+                    >
+                      ⚠️ ליד כפול
+                    </span>
+                  )}
+                </td>
+                <td data-label="מייל" dir="ltr" style={{ textAlign: 'right' }}>{l.email || '—'}</td>
                 <td data-label="טלפון" onClick={(e) => e.stopPropagation()}>
                   <div className="row" style={{ gap: 6 }}>
                     <span dir="ltr">{l.phone || '—'}</span>
@@ -235,22 +270,19 @@ export default function Leads() {
                     )}
                   </div>
                 </td>
-                <td data-label="מייל" dir="ltr">{l.email || '—'}</td>
                 <td data-label="סטטוס">
                   {l.status_name
                     ? <span className="badge" style={{ background: l.status_color }}>{l.status_name}</span>
                     : <span className="badge badge-soft">ללא</span>}
                 </td>
+                <td data-label="טופס">{l.form_name || '—'}</td>
                 <td data-label="מקור">{l.utm_source || l.source || '—'}</td>
                 {canAssign && <td data-label="טלפן">{l.assigned_to_name || <span className="muted">לא משויך</span>}</td>}
                 <td data-label="נרשם">{fmt(l.created_at)}</td>
                 <td data-label="עודכן">{fmt(l.updated_at)}</td>
-                <td data-label="רכש">{l.is_customer ? <span className="badge tag-customer">רכש</span> : '—'}</td>
                 <td data-label="פעולות" onClick={(e) => e.stopPropagation()}>
-                  {canAssign
-                    ? <button className="btn btn-sm btn-danger"
-                        onClick={(e) => removeLead(l.id, e)}>מחק</button>
-                    : <span className="muted">—</span>}
+                  <button className="btn btn-sm btn-danger" title="מחיקה"
+                    onClick={(e) => removeLead(l.id, e)}>🗑️</button>
                 </td>
               </tr>
             ))}

@@ -48,7 +48,7 @@ router.get('/stats', async (req, res, next) => {
                COUNT(l.id) FILTER (WHERE l.is_customer)               AS customers
         FROM users u
         LEFT JOIN leads l ON l.assigned_to = u.id
-        WHERE u.role = 'telephonist'
+        WHERE u.role IN ('telephonist', 'team_lead')
         GROUP BY u.id ORDER BY u.name
       `)).rows;
     }

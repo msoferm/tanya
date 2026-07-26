@@ -28,6 +28,48 @@ module.exports = {
       return Boolean(this.url && this.consumerKey && this.consumerSecret);
     },
   },
+  learndash: {
+    // משתמש לרוב באותו אתר WordPress של WooCommerce
+    url: process.env.WP_URL || process.env.WC_URL || '',
+    username: process.env.WP_APP_USERNAME || '',
+    password: process.env.WP_APP_PASSWORD || '',
+    get enabled() {
+      return Boolean(this.url && this.username && this.password);
+    },
+  },
+  publicForm: {
+    // דומיינים מורשים לפנייה ישירה מ-browser ל-/api/webhooks/form (CORS)
+    // ערכים מופרדים בפסיק. ברירת מחדל: tanya.academy + הסאב-דומיינים שלו.
+    allowedOrigins: (process.env.PUBLIC_FORM_ORIGINS ||
+      'https://tanya.academy,https://www.tanya.academy')
+      .split(',').map((s) => s.trim()).filter(Boolean),
+  },
+  cardcom: {
+    // ערכים מתוך לוח הבקרה של CardCom (הגדרות → ניהול API)
+    terminalNumber: parseInt(process.env.CARDCOM_TERMINAL || '0', 10) || null,
+    apiName: process.env.CARDCOM_API_NAME || '',
+    apiPassword: process.env.CARDCOM_API_PASSWORD || '',
+    // כשטסטים - CardCom נותנים מסוף שלא מחייב כרטיסים אמיתיים
+    testMode: process.env.CARDCOM_TEST_MODE === 'true',
+    // ברירת מחדל: 10 תשלומים מקסימום. אפשר להעלות עד 36 בהגדרת CardCom.
+    maxPayments: parseInt(process.env.CARDCOM_MAX_PAYMENTS || '10', 10),
+    // פיצ'ר Documents של CardCom - הפקת חשבונית מס/קבלה אוטומטית.
+    invoice: {
+      enabled: process.env.CARDCOM_INVOICE_ENABLED === 'true',
+      businessName: process.env.CARDCOM_BUSINESS_NAME || 'אקדמיה לתניא',
+      businessVatId: process.env.CARDCOM_BUSINESS_VAT_ID || '',
+      // 'TaxInvoiceAndReceipt' = חשבונית מס + קבלה במסמך אחד (הנפוץ)
+      documentType: process.env.CARDCOM_DOCUMENT_TYPE || 'TaxInvoiceAndReceipt',
+    },
+    // מייל לקבלת התראות על כל עסקה שעוברת בהצלחה
+    notificationEmail: process.env.MANAGER_NOTIFICATION_EMAIL || '',
+    get enabled() {
+      return Boolean(this.terminalNumber && this.apiName && this.apiPassword);
+    },
+  },
+  // כתובת ה-frontend הציבורית - בשימוש לבניית קישורי תשלום שנשלחים ללקוחות.
+  // אם ריק, נופלים ל-CORS_ORIGIN.
+  publicUrl: process.env.PUBLIC_URL || process.env.CORS_ORIGIN || '',
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: parseInt(process.env.SMTP_PORT || '587', 10),

@@ -41,14 +41,21 @@ router.get('/', async (req, res, next) => {
     const where = [visibilityClause(req.user, params)];
 
     if (q && q.trim()) {
-      // חיפוש לפי שם, מייל או טלפון - כולל חצי מספר טלפון
+      // חיפוש לפי שם, מייל או טלפון - כולל חצי מספר טלפון.
+      // חשוב: אם החיפוש לא מכיל ספרות בכלל, לא מצרפים תנאי טלפון
+      // (אחרת digitsOnly יחזיר '' ו-LIKE '%%' יתאים לכל הרשומות).
       const term = `%${q.trim()}%`;
-      const phoneTerm = `%${digitsOnly(q)}%`;
-      params.push(term, term, phoneTerm);
-      const n = params.length;
-      where.push(`(l.name ILIKE $${n - 2} OR l.email ILIKE $${n - 1}
-                   OR l.phone_normalized LIKE $${n}
-                   OR regexp_replace(coalesce(l.phone,''),'\\D','','g') LIKE $${n})`);
+      const digits = digitsOnly(q);
+      const conds = [`l.name ILIKE $${params.length + 1}`,
+                     `l.email ILIKE $${params.length + 2}`];
+      params.push(term, term);
+      if (digits) {
+        const phoneTerm = `%${digits}%`;
+        params.push(phoneTerm);
+        conds.push(`l.phone_normalized LIKE $${params.length}`);
+        conds.push(`regexp_replace(coalesce(l.phone,''),'\\D','','g') LIKE $${params.length}`);
+      }
+      where.push(`(${conds.join(' OR ')})`);
     }
     if (status_id) { params.push(status_id); where.push(`l.status_id = $${params.length}`); }
     if (assigned_to) { params.push(assigned_to); where.push(`l.assigned_to = $${params.length}`); }
@@ -140,10 +147,27 @@ router.post('/', async (req, res, next) => {
       sourceLabel: data.source || 'הוספה ידנית',
     });
     if (result.duplicate) {
+      // יצירה ידנית של ליד כפול - נדחה.
+      // נחזיר גם את שם הטלפן שמטפל בליד הקיים כדי שהטלפן ידע אצל מי הוא.
       await client.query('ROLLBACK');
+      const originalId = result.lead.duplicate_of || result.lead.id;
+      const { rows: dupRows } = await db.query(`
+        SELECT l.id, l.name, l.phone, l.email, l.assigned_to,
+               u.name AS assigned_to_name
+        FROM leads l LEFT JOIN users u ON u.id = l.assigned_to
+        WHERE l.id = $1
+      `, [originalId]);
+      const dup = dupRows[0];
+      const assignedName = dup?.assigned_to_name?.trim() || null;
+      const messageParts = ['ליד עם טלפון או מייל זהים כבר קיים במערכת'];
+      if (assignedName) messageParts.push(`בטיפול: ${assignedName}`);
+      else if (dup) messageParts.push('לא משויך לטלפן');
       return res.status(409).json({
-        error: 'ליד עם טלפון או מייל זהים כבר קיים במערכת',
-        existingLeadId: result.lead.id,
+        error: messageParts.join(' · '),
+        existingLeadId: originalId,
+        existingLeadName: dup?.name || null,
+        assignedTo: dup?.assigned_to || null,
+        assignedToName: assignedName,
       });
     }
     await client.query('COMMIT');
@@ -157,9 +181,27 @@ router.post('/', async (req, res, next) => {
 });
 
 const EDITABLE = [
-  'name', 'phone', 'email', 'status_id', 'notes', 'assigned_to', 'source',
+  // זהות
+  'name', 'first_name', 'last_name', 'student_name', 'gender',
+  // צור קשר
+  'phone', 'email',
+  // סטטוסים והערות
+  'status_id', 'customer_status', 'cycle', 'notes', 'payment_notes',
+  // טופס מקור + סיבת הרשמה
+  'form_name', 'interest',
+  // ניהול
+  'assigned_to', 'next_action', 'source',
+  // אירועים
   'attended_open_day', 'attended_webinar', 'webinar_minutes', 'course_name',
+  // UTM
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
+  // לקוח/תשלום
+  'is_customer', 'purchased_at',
+  'amount_paid', 'payment_period', 'invoice_amount', 'next_billing_date',
+  // פורמט קורס
+  'is_frontal', 'is_zoom', 'is_monthly',
+  // קבוצות
+  'group_assignment', 'active_group_assignment',
 ];
 
 /** PUT /api/leads/:id - עדכון ליד */
@@ -174,6 +216,21 @@ router.put('/:id', async (req, res, next) => {
     // טלפן לא יכול לשנות שיוך
     const body = { ...req.body };
     if (req.user.role === 'telephonist') delete body.assigned_to;
+
+    // קידום אוטומטי ללקוח כשמעבירים לסטטוס "סגר/רכש".
+    // נבדק אם הסטטוס החדש הוא is_won ו-is_customer עדיין לא היה.
+    let autoPromoted = false;
+    if (body.status_id && Number(body.status_id) !== lead.status_id) {
+      const w = await db.query(
+        `SELECT is_won, name FROM lead_statuses WHERE id = $1`,
+        [body.status_id]
+      );
+      if (w.rows[0]?.is_won && !lead.is_customer) {
+        body.is_customer = true;
+        if (!lead.purchased_at) body.purchased_at = new Date();
+        autoPromoted = true;
+      }
+    }
 
     const fields = [];
     const vals = [];
@@ -201,7 +258,8 @@ router.put('/:id', async (req, res, next) => {
       await db.query(
         `INSERT INTO lead_history (lead_id, user_id, action, details)
          VALUES ($1, $2, 'status_change', $3)`,
-        [lead.id, req.user.id, `סטטוס עודכן`]
+        [lead.id, req.user.id,
+         autoPromoted ? 'סטטוס עודכן + הועבר ללקוחות' : 'סטטוס עודכן']
       );
     } else {
       await db.query(
@@ -226,6 +284,14 @@ router.patch('/bulk', async (req, res, next) => {
     if (!Array.isArray(ids) || !ids.length) {
       return res.status(400).json({ error: 'לא נבחרו לידים' });
     }
+
+    // אם משנים סטטוס ל"סגר/רכש" - לקדם אוטומטית את כל הלידים ללקוחות
+    let promoteToCustomer = false;
+    if (status_id) {
+      const w = await db.query(`SELECT is_won FROM lead_statuses WHERE id = $1`, [status_id]);
+      promoteToCustomer = w.rows[0]?.is_won === true;
+    }
+
     const sets = [];
     const params = [];
     let i = 1;
@@ -233,6 +299,10 @@ router.patch('/bulk', async (req, res, next) => {
     if (assigned_to !== undefined && req.user.role !== 'telephonist') {
       sets.push(`assigned_to = $${i++}`);
       params.push(assigned_to || null);
+    }
+    if (promoteToCustomer) {
+      sets.push(`is_customer = TRUE`);
+      sets.push(`purchased_at = COALESCE(purchased_at, NOW())`);
     }
     if (!sets.length) return res.status(400).json({ error: 'לא נבחר ערך לעדכון' });
 
@@ -245,17 +315,23 @@ router.patch('/bulk', async (req, res, next) => {
     }
     sql += ' RETURNING id';
     const { rows } = await db.query(sql, params);
-    res.json({ updated: rows.length });
+    res.json({ updated: rows.length, promotedToCustomer: promoteToCustomer });
   } catch (err) {
     next(err);
   }
 });
 
-/** DELETE /api/leads/:id - מחיקה (מנהל ומעלה) */
+/** DELETE /api/leads/:id - מחיקה. טלפן יכול למחוק רק לידים שמשויכים לו. */
 router.delete('/:id', async (req, res, next) => {
   try {
     if (req.user.role === 'telephonist') {
-      return res.status(403).json({ error: 'אין הרשאה למחוק לידים' });
+      const { rows } = await db.query(
+        `SELECT assigned_to FROM leads WHERE id = $1`, [req.params.id]
+      );
+      if (!rows[0]) return res.status(404).json({ error: 'הליד לא נמצא' });
+      if (rows[0].assigned_to !== req.user.id) {
+        return res.status(403).json({ error: 'אפשר למחוק רק לידים שמשויכים אליך' });
+      }
     }
     await db.query(`DELETE FROM leads WHERE id = $1`, [req.params.id]);
     res.json({ message: 'הליד נמחק' });
