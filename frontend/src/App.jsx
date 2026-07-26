@@ -46,6 +46,7 @@ export default function App() {
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/messages" element={<Messages />} />
         <Route path="/whatsapp-templates" element={<WhatsAppTemplates />} />
+        <Route path="/useful" element={<Useful />} />
         <Route path="/account" element={<Settings />} />
 
         <Route element={<ProtectedRoute roles={['team_lead', 'manager', 'super_admin']} />}>
@@ -55,7 +56,6 @@ export default function App() {
 
         <Route element={<ProtectedRoute roles={['manager', 'super_admin']} />}>
           <Route path="/statuses" element={<Statuses />} />
-          <Route path="/useful" element={<Useful />} />
         </Route>
 
         <Route element={<ProtectedRoute roles={['super_admin']} />}>

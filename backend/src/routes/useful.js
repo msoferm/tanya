@@ -1,15 +1,14 @@
 /**
- * מרכז "שימושי" - למנהלים ומשתמשי על בלבד.
- * קבצי סילבוס, לינקים שימושיים, ופתקים/תזכורות כלליים.
+ * מרכז "שימושי" - משותף לכל המשתמשים המחוברים.
+ * כל אחד יכול להוסיף קבצים/לינקים/פתקים, וכולם רואים את הכל.
  * הקבצים נשמרים ישירות ב-DB (bytea) כדי להיות עצמאיים מסביבת Cloud Functions.
  */
 const express = require('express');
 const db = require('../db');
-const { authenticate, authorize } = require('../middleware/auth');
+const { authenticate } = require('../middleware/auth');
 
 const router = express.Router();
 router.use(authenticate);
-router.use(authorize('manager', 'super_admin'));
 
 // גבול גודל קובץ (בייטים אחרי פענוח base64) - ~8MB
 const MAX_FILE_BYTES = 8 * 1024 * 1024;

@@ -14,7 +14,7 @@ const NAV = [
   { to: '/messages', icon: '💌', label: 'הודעות', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'], badge: 'unread' },
   { to: '/whatsapp-templates', icon: '💬', label: 'תבניות וואטסאפ', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
   { to: '/reports', icon: '📈', label: 'דוח ביצועים', roles: ['team_lead', 'manager', 'super_admin'] },
-  { to: '/useful', icon: '⭐', label: 'שימושי', roles: ['manager', 'super_admin'] },
+  { to: '/useful', icon: '⭐', label: 'שימושי', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
   { to: '/statuses', icon: '🏷️', label: 'סטטוסים', roles: ['manager', 'super_admin'] },
   { to: '/users', icon: '🧑‍💼', label: 'משתמשים', roles: ['super_admin'] },
   { to: '/import-export', icon: '📁', label: 'ייבוא / ייצוא', roles: ['super_admin'] },
