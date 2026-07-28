@@ -156,8 +156,14 @@ router.post('/elementor', checkToken, async (req, res, next) => {
     flatten(req.body, flat);
     const data = extractLeadData(flat);
 
+    // שם הטופס: אלמנטור שולח אותו בתוך form.name (מקונן), ולעיתים כ-form_name שטוח.
+    // חשוב לקרוא ישירות מ-req.body ולא מהאובייקט המשוטח, כי שם השדה "name" של
+    // הליד דורס את form.name בתהליך השיטוח.
+    data.form_name = req.body?.form?.name || req.body?.form_name || data.form_name || null;
+
     // לוג מפורט - מציג את ה-UTM וכל מה שנקלט מהטופס
     console.log('📨 Elementor extracted:', JSON.stringify({
+      form_name: data.form_name,
       name: data.name, phone: data.phone, email: data.email,
       utm_source: data.utm_source, utm_medium: data.utm_medium,
       utm_campaign: data.utm_campaign,
