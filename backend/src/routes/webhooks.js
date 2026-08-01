@@ -161,6 +161,21 @@ router.post('/elementor', checkToken, async (req, res, next) => {
     // הליד דורס את form.name בתהליך השיטוח.
     data.form_name = req.body?.form?.name || req.body?.form_name || data.form_name || null;
 
+    // סיבת הרשמה / בחירת מסלול: קליטה גנרית של כל שדה בחירה (select/radio)
+    // מכל טופס - בלי צורך למפות ID ספציפי לכל טופס. מדלגים על שדות אישור
+    // (acceptance) כמו תיבת הסכמה לדיוור.
+    const rawFields = req.body?.fields || req.body?.form_fields || {};
+    const choiceVals = [];
+    if (rawFields && typeof rawFields === 'object') {
+      for (const f of Object.values(rawFields)) {
+        if (f && typeof f === 'object' && ['select', 'radio'].includes(f.type)) {
+          const v = String(f.value ?? f.raw_value ?? '').trim();
+          if (v) choiceVals.push(v);
+        }
+      }
+    }
+    if (choiceVals.length) data.interest = choiceVals.join(' · ');
+
     // לוג מפורט - מציג את ה-UTM וכל מה שנקלט מהטופס
     console.log('📨 Elementor extracted:', JSON.stringify({
       form_name: data.form_name,
