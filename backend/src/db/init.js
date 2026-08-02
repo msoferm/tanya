@@ -31,22 +31,29 @@ async function run() {
     await client.query(seed);
     console.log('✅ נתוני ההתחלה הוזנו');
 
-    console.log('⏳ יוצר משתמשי התחלה...');
-    for (const u of SEED_USERS) {
-      const hash = await bcrypt.hash(u.password, 10);
-      await client.query(
-        `INSERT INTO users (name, email, password_hash, role, phone)
-         VALUES ($1, $2, $3, $4, '')
-         ON CONFLICT (email) DO NOTHING`,
-        [u.name, u.email, hash, u.role]
-      );
+    // משתמשי דמו נוצרים אך ורק בהתקנה ראשונה (DB ריק ממשתמשים).
+    // כך הרצה חוזרת של db:init (למשל להחלת שינויי סכמה על production)
+    // לא יוצרת מחדש טלפני דמו שנמחקו בכוונה.
+    const { rows: [{ count }] } = await client.query(`SELECT COUNT(*)::int AS count FROM users`);
+    if (count === 0) {
+      console.log('⏳ מסד נתונים חדש - יוצר משתמשי התחלה...');
+      for (const u of SEED_USERS) {
+        const hash = await bcrypt.hash(u.password, 10);
+        await client.query(
+          `INSERT INTO users (name, email, password_hash, role, phone)
+           VALUES ($1, $2, $3, $4, '')
+           ON CONFLICT (email) DO NOTHING`,
+          [u.name, u.email, hash, u.role]
+        );
+      }
+      console.log('✅ המשתמשים נוצרו');
+      console.log('\n🔑 פרטי כניסה ראשוניים:');
+      console.log('   משתמש על:  admin@tanya.local  /  Admin123!');
+      console.log('   טלפנים:    agent1..4@tanya.local  /  Tanya123!');
+      console.log('\n⚠️  החליפו את הסיסמאות אחרי הכניסה הראשונה.');
+    } else {
+      console.log(`ℹ️  קיימים ${count} משתמשים - מדלג על יצירת משתמשי דמו (רק סכמה הוחלה).`);
     }
-    console.log('✅ המשתמשים נוצרו');
-
-    console.log('\n🔑 פרטי כניסה ראשוניים:');
-    console.log('   משתמש על:  admin@tanya.local  /  Admin123!');
-    console.log('   טלפנים:    agent1..4@tanya.local  /  Tanya123!');
-    console.log('\n⚠️  החליפו את הסיסמאות אחרי הכניסה הראשונה.');
   } catch (err) {
     console.error('❌ אתחול נכשל:', err.message);
     process.exitCode = 1;

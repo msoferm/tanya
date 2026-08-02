@@ -39,7 +39,7 @@ export default function Users() {
     }
     try {
       await usersAPI.freeze(u.id, turningOn, until || null, reason);
-      toast.success(turningOn ? '🥶 הטלפן הוקפא' : '🔥 הטלפן הופשר');
+      toast.success(turningOn ? `🥶 ${u.name} הוקפא` : `🔥 ${u.name} הופשר`);
       load();
     } catch (err) { toast.error(errMsg(err)); }
   };
@@ -110,7 +110,7 @@ export default function Users() {
                   <td data-label="פעולות">
                     <div className="row">
                       <button className="btn btn-sm" onClick={() => openEdit(u)}>עריכה</button>
-                      {u.role === 'telephonist' && (
+                      {(u.role === 'telephonist' || u.role === 'team_lead') && (
                         <button className="btn btn-sm" onClick={() => toggleFreeze(u)}
                           title={frozenActive ? 'הפשרה' : 'הקפאה זמנית'}>
                           {frozenActive ? '🔥 הפשר' : '❄️ הקפא'}
