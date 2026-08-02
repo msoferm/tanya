@@ -48,6 +48,8 @@ function FilesSection({ toast }) {
   const [files, setFiles] = useState([]);
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
   const fileRef = useRef(null);
 
   const load = () => usefulAPI.listFiles().then((r) => setFiles(r.data)).catch((e) => toast.error(errMsg(e)));
@@ -93,6 +95,27 @@ function FilesSection({ toast }) {
     } catch (err) { toast.error(errMsg(err)); }
   };
 
+  // צפייה בקובץ בדפדפן (במקום הורדה) - פותח בלשונית חדשה עם הסוג הנכון
+  const view = async (f) => {
+    try {
+      const r = await usefulAPI.downloadFile(f.id);
+      const blob = new Blob([r.data], { type: f.mime_type || 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) { toast.error(errMsg(err)); }
+  };
+
+  const startEdit = (f) => { setEditId(f.id); setEditTitle(f.title || ''); };
+  const saveEdit = async (f) => {
+    try {
+      await usefulAPI.updateFile(f.id, { title: editTitle.trim() || null });
+      toast.success('עודכן');
+      setEditId(null);
+      load();
+    } catch (err) { toast.error(errMsg(err)); }
+  };
+
   const remove = async (f) => {
     if (!window.confirm(`למחוק את "${f.title || f.filename}"?`)) return;
     try { await usefulAPI.removeFile(f.id); toast.success('נמחק'); load(); }
@@ -123,14 +146,27 @@ function FilesSection({ toast }) {
           {files.map((f) => (
             <li key={f.id} className="useful-item">
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 600 }}>{f.title || f.filename}</div>
+                {editId === f.id ? (
+                  <div className="row" style={{ gap: 6 }}>
+                    <input className="input" value={editTitle} autoFocus
+                      placeholder="כותרת הקובץ"
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && saveEdit(f)} />
+                    <button className="btn btn-sm btn-primary" onClick={() => saveEdit(f)}>שמור</button>
+                    <button className="btn btn-sm btn-ghost" onClick={() => setEditId(null)}>ביטול</button>
+                  </div>
+                ) : (
+                  <div style={{ fontWeight: 600 }}>{f.title || f.filename}</div>
+                )}
                 <div className="hint" dir="ltr" style={{ textAlign: 'right' }}>
                   {f.filename} · {fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}
                   {f.created_by_name ? ` · ${f.created_by_name}` : ''}
                 </div>
               </div>
-              <button className="btn btn-sm btn-dark" onClick={() => download(f)}>⬇ הורדה</button>
-              <button className="btn btn-sm btn-danger" onClick={() => remove(f)}>🗑️</button>
+              <button className="btn btn-sm btn-dark" onClick={() => view(f)} title="צפייה בדפדפן">👁 צפייה</button>
+              <button className="btn btn-sm" onClick={() => download(f)} title="הורדה">⬇</button>
+              <button className="btn btn-sm" onClick={() => startEdit(f)} title="עריכת כותרת">✏️</button>
+              <button className="btn btn-sm btn-danger" onClick={() => remove(f)} title="מחיקה">🗑️</button>
             </li>
           ))}
         </ul>
@@ -143,9 +179,22 @@ function FilesSection({ toast }) {
 function LinksSection({ toast }) {
   const [links, setLinks] = useState([]);
   const [draft, setDraft] = useState({ title: '', url: '', note: '' });
+  const [editId, setEditId] = useState(null);
+  const [editDraft, setEditDraft] = useState({ title: '', url: '', note: '' });
 
   const load = () => usefulAPI.listLinks().then((r) => setLinks(r.data)).catch((e) => toast.error(errMsg(e)));
   useEffect(() => { load(); }, []);
+
+  const startEdit = (l) => { setEditId(l.id); setEditDraft({ title: l.title, url: l.url, note: l.note || '' }); };
+  const saveEdit = async () => {
+    if (!editDraft.title.trim() || !editDraft.url.trim()) return;
+    try {
+      await usefulAPI.updateLink(editId, {
+        title: editDraft.title.trim(), url: editDraft.url.trim(), note: editDraft.note.trim() || null,
+      });
+      toast.success('עודכן'); setEditId(null); load();
+    } catch (err) { toast.error(errMsg(err)); }
+  };
 
   const add = async () => {
     if (!draft.title.trim() || !draft.url.trim()) return;
@@ -197,13 +246,33 @@ function LinksSection({ toast }) {
         <ul className="useful-list">
           {links.map((l) => (
             <li key={l.id} className="useful-item">
-              <div style={{ flex: 1 }}>
-                <a href={l.url} target="_blank" rel="noreferrer"
-                  style={{ fontWeight: 600, color: 'var(--green)' }}>{l.title} ↗</a>
-                <div className="hint" dir="ltr" style={{ textAlign: 'right', wordBreak: 'break-all' }}>{l.url}</div>
-                {l.note && <div className="hint">{l.note}</div>}
-              </div>
-              <button className="btn btn-sm btn-danger" onClick={() => remove(l)}>🗑️</button>
+              {editId === l.id ? (
+                <div style={{ flex: 1 }}>
+                  <div className="form-row">
+                    <input className="input" value={editDraft.title} placeholder="כותרת"
+                      onChange={(e) => setEditDraft({ ...editDraft, title: e.target.value })} />
+                    <input className="input" dir="ltr" value={editDraft.url} placeholder="https://..."
+                      onChange={(e) => setEditDraft({ ...editDraft, url: e.target.value })} />
+                  </div>
+                  <input className="input" style={{ marginTop: 6 }} value={editDraft.note} placeholder="הערה"
+                    onChange={(e) => setEditDraft({ ...editDraft, note: e.target.value })} />
+                  <div className="row" style={{ gap: 6, marginTop: 6 }}>
+                    <button className="btn btn-sm btn-primary" onClick={saveEdit}>שמור</button>
+                    <button className="btn btn-sm btn-ghost" onClick={() => setEditId(null)}>ביטול</button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div style={{ flex: 1 }}>
+                    <a href={l.url} target="_blank" rel="noreferrer"
+                      style={{ fontWeight: 600, color: 'var(--green)' }}>{l.title} ↗</a>
+                    <div className="hint" dir="ltr" style={{ textAlign: 'right', wordBreak: 'break-all' }}>{l.url}</div>
+                    {l.note && <div className="hint">{l.note}</div>}
+                  </div>
+                  <button className="btn btn-sm" onClick={() => startEdit(l)} title="עריכה">✏️</button>
+                  <button className="btn btn-sm btn-danger" onClick={() => remove(l)} title="מחיקה">🗑️</button>
+                </>
+              )}
             </li>
           ))}
         </ul>
@@ -213,12 +282,30 @@ function LinksSection({ toast }) {
 }
 
 // ==================== פתקים ותזכורות ====================
+// ISO -> ערך datetime-local מקומי
+function toLocalInput(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 function NotesSection({ toast }) {
   const [notes, setNotes] = useState([]);
   const [draft, setDraft] = useState({ body: '', remind_at: '' });
+  const [editId, setEditId] = useState(null);
+  const [editDraft, setEditDraft] = useState({ body: '', remind_at: '' });
 
   const load = () => usefulAPI.listNotes().then((r) => setNotes(r.data)).catch((e) => toast.error(errMsg(e)));
   useEffect(() => { load(); }, []);
+
+  const startEdit = (n) => { setEditId(n.id); setEditDraft({ body: n.body, remind_at: toLocalInput(n.remind_at) }); };
+  const saveEdit = async () => {
+    if (!editDraft.body.trim()) return;
+    try {
+      await usefulAPI.updateNote(editId, { body: editDraft.body.trim(), remind_at: editDraft.remind_at || null });
+      toast.success('עודכן'); setEditId(null); load();
+    } catch (err) { toast.error(errMsg(err)); }
+  };
 
   const add = async () => {
     if (!draft.body.trim()) return;
@@ -266,16 +353,33 @@ function NotesSection({ toast }) {
         <ul className="useful-list">
           {notes.map((n) => (
             <li key={n.id} className="useful-item" style={{ opacity: n.is_done ? 0.55 : 1 }}>
-              <input type="checkbox" checked={n.is_done} onChange={() => toggleDone(n)}
-                style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
-              <div style={{ flex: 1 }}>
-                <div style={{ whiteSpace: 'pre-wrap', textDecoration: n.is_done ? 'line-through' : 'none' }}>{n.body}</div>
-                <div className="hint">
-                  {n.remind_at ? `⏰ ${fmtDateTime(n.remind_at)}` : `נוצר ${fmtDate(n.created_at)}`}
-                  {n.created_by_name ? ` · ${n.created_by_name}` : ''}
+              {editId === n.id ? (
+                <div style={{ flex: 1 }}>
+                  <textarea className="textarea" value={editDraft.body}
+                    onChange={(e) => setEditDraft({ ...editDraft, body: e.target.value })} />
+                  <div className="row" style={{ gap: 6, marginTop: 6, alignItems: 'center' }}>
+                    <input className="input" type="datetime-local" style={{ width: 210 }}
+                      value={editDraft.remind_at}
+                      onChange={(e) => setEditDraft({ ...editDraft, remind_at: e.target.value })} />
+                    <button className="btn btn-sm btn-primary" onClick={saveEdit}>שמור</button>
+                    <button className="btn btn-sm btn-ghost" onClick={() => setEditId(null)}>ביטול</button>
+                  </div>
                 </div>
-              </div>
-              <button className="btn btn-sm btn-danger" onClick={() => remove(n)}>🗑️</button>
+              ) : (
+                <>
+                  <input type="checkbox" checked={n.is_done} onChange={() => toggleDone(n)}
+                    style={{ width: 18, height: 18, accentColor: 'var(--green)' }} />
+                  <div style={{ flex: 1 }}>
+                    <div style={{ whiteSpace: 'pre-wrap', textDecoration: n.is_done ? 'line-through' : 'none' }}>{n.body}</div>
+                    <div className="hint">
+                      {n.remind_at ? `⏰ ${fmtDateTime(n.remind_at)}` : `נוצר ${fmtDate(n.created_at)}`}
+                      {n.created_by_name ? ` · ${n.created_by_name}` : ''}
+                    </div>
+                  </div>
+                  <button className="btn btn-sm" onClick={() => startEdit(n)} title="עריכה">✏️</button>
+                  <button className="btn btn-sm btn-danger" onClick={() => remove(n)} title="מחיקה">🗑️</button>
+                </>
+              )}
             </li>
           ))}
         </ul>

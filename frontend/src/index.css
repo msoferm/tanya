@@ -232,6 +232,39 @@ tbody tr.selected { background: var(--green-light); }
 }
 .useful-tab.active { background: var(--green); color: #fff; border-color: var(--green); }
 
+/* ===== לוח שעות עבודה ===== */
+.wh-cal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 14px; gap: 10px;
+}
+.wh-cal-head strong { font-size: 15px; }
+.wh-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.wh-weekdays { margin-bottom: 6px; }
+.wh-weekday {
+  text-align: center; font-size: 12px; font-weight: 700; color: var(--gray-500);
+  padding: 4px 0;
+}
+.wh-cell {
+  min-height: 58px; border: 1px solid var(--gray-200); border-radius: 8px;
+  background: #fff; cursor: pointer; padding: 6px; text-align: start;
+  display: flex; flex-direction: column; gap: 4px; font: inherit;
+}
+.wh-cell.empty { border: none; background: transparent; cursor: default; }
+.wh-cell:not(.empty):hover { border-color: var(--green); }
+.wh-cell.has { background: var(--green-light); border-color: var(--green); }
+.wh-cell.today { box-shadow: inset 0 0 0 2px var(--gray-400); }
+.wh-cell.sel { box-shadow: inset 0 0 0 2px var(--green); }
+.wh-daynum { font-size: 12px; color: var(--gray-500); font-weight: 600; }
+.wh-hours { font-size: 13px; font-weight: 700; color: var(--green); }
+.wh-total {
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--gray-200);
+  font-size: 14px; text-align: center;
+}
+@media (max-width: 640px) {
+  .wh-cell { min-height: 46px; padding: 4px; }
+  .wh-hours { font-size: 11px; }
+}
+
 .useful-list { list-style: none; margin-top: 6px; }
 .useful-item {
   display: flex; align-items: center; gap: 10px;

@@ -150,6 +150,7 @@ export const usefulAPI = {
   listFiles: () => api.get('/useful/files'),
   uploadFile: (data) => api.post('/useful/files', data),
   downloadFile: (id) => api.get(`/useful/files/${id}/download`, { responseType: 'blob' }),
+  updateFile: (id, data) => api.put(`/useful/files/${id}`, data),
   removeFile: (id) => api.delete(`/useful/files/${id}`),
   // לינקים
   listLinks: () => api.get('/useful/links'),
@@ -161,6 +162,13 @@ export const usefulAPI = {
   createNote: (data) => api.post('/useful/notes', data),
   updateNote: (id, data) => api.put(`/useful/notes/${id}`, data),
   removeNote: (id) => api.delete(`/useful/notes/${id}`),
+};
+
+export const workHoursAPI = {
+  list: (params) => api.get('/work-hours', { params }),
+  save: (data) => api.post('/work-hours', data),
+  remove: (id) => api.delete(`/work-hours/${id}`),
+  summary: (params) => api.get('/work-hours/summary', { params }),
 };
 
 export const paymentsAPI = {

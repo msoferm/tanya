@@ -330,6 +330,20 @@ CREATE TABLE IF NOT EXISTS useful_notes (
 );
 CREATE INDEX IF NOT EXISTS idx_useful_notes_created ON useful_notes (created_at DESC);
 
+-- ---------- שעות עבודה (לכל משתמש, נראה רק לו + למנהל על) ----------
+-- כל משתמש מתעד כמה שעות עבד בכל יום. שורה אחת ליום למשתמש (upsert).
+CREATE TABLE IF NOT EXISTS work_hours (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  work_date  DATE NOT NULL,
+  hours      NUMERIC(5, 2) NOT NULL DEFAULT 0,
+  note       TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, work_date)
+);
+CREATE INDEX IF NOT EXISTS idx_work_hours_user ON work_hours (user_id, work_date);
+
 -- ---------- אבטחה: הפעלת RLS על כל הטבלאות ----------
 -- חוסם גישה ישירה דרך PostgREST של Supabase (anon/authenticated keys).
 -- השרת שלנו מתחבר עם user 'postgres' שעוקף RLS אוטומטית, אז זה לא משפיע
@@ -349,3 +363,4 @@ ALTER TABLE transactions        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE useful_files        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE useful_links        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE useful_notes        ENABLE ROW LEVEL SECURITY;
+ALTER TABLE work_hours          ENABLE ROW LEVEL SECURITY;

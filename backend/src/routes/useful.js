@@ -82,6 +82,21 @@ router.get('/files/:id/download', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+/** PUT /api/useful/files/:id - עדכון כותרת הקובץ */
+router.put('/files/:id', async (req, res, next) => {
+  try {
+    const { title } = req.body;
+    const { rows } = await db.query(
+      `UPDATE useful_files SET title = $1
+       WHERE id = $2
+       RETURNING id, title, filename, mime_type, size_bytes, created_at`,
+      [title || null, req.params.id]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'הקובץ לא נמצא' });
+    res.json(rows[0]);
+  } catch (err) { next(err); }
+});
+
 /** DELETE /api/useful/files/:id */
 router.delete('/files/:id', async (req, res, next) => {
   try {

@@ -45,6 +45,7 @@ app.use('/api/messages', require('./routes/messages'));
 app.use('/api/reports', require('./routes/reports'));
 app.use('/api/payments', require('./routes/payments'));
 app.use('/api/useful', require('./routes/useful'));
+app.use('/api/work-hours', require('./routes/work-hours'));
 app.use('/api/webhooks', require('./routes/webhooks'));
 
 app.get('/health', (req, res) => {

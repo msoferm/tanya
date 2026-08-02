@@ -17,6 +17,7 @@ import WhatsAppTemplates from './pages/WhatsAppTemplates.jsx';
 import Calendar from './pages/Calendar.jsx';
 import Messages from './pages/Messages.jsx';
 import Useful from './pages/Useful.jsx';
+import WorkHours from './pages/WorkHours.jsx';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -47,6 +48,7 @@ export default function App() {
         <Route path="/messages" element={<Messages />} />
         <Route path="/whatsapp-templates" element={<WhatsAppTemplates />} />
         <Route path="/useful" element={<Useful />} />
+        <Route path="/work-hours" element={<WorkHours />} />
         <Route path="/account" element={<Settings />} />
 
         <Route element={<ProtectedRoute roles={['team_lead', 'manager', 'super_admin']} />}>
