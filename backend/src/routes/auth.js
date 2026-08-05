@@ -8,7 +8,11 @@ const { authenticate } = require('../middleware/auth');
 const router = express.Router();
 
 function publicUser(u) {
-  return { id: u.id, name: u.name, email: u.email, role: u.role, phone: u.phone };
+  return {
+    id: u.id, name: u.name, email: u.email, role: u.role, phone: u.phone,
+    // הקפאה לא חוסמת התחברות - רק מחריגה מקבלת לידים. מוחזר כדי להציג חיווי.
+    is_frozen: u.is_frozen, frozen_until: u.frozen_until,
+  };
 }
 
 /** התחברות */

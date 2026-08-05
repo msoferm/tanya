@@ -168,11 +168,18 @@ export default function Users() {
                   placeholder={modal.editId ? 'להשארה ריקה ללא שינוי' : ''} />
               </div>
               {modal.editId && (
-                <label className="checkbox-row">
-                  <input type="checkbox" checked={modal.form.is_active}
-                    onChange={(e) => setF('is_active', e.target.checked)} />
-                  משתמש פעיל
-                </label>
+                <>
+                  <label className="checkbox-row">
+                    <input type="checkbox" checked={modal.form.is_active}
+                      onChange={(e) => setF('is_active', e.target.checked)} />
+                    משתמש פעיל
+                  </label>
+                  <p className="hint" style={{ marginTop: 6, fontSize: 12 }}>
+                    ⚠️ ביטול הסימון <strong>חוסם כניסה</strong> למערכת. כדי להוציא טלפן זמנית
+                    מחלוקת הלידים <strong>בלי</strong> לחסום כניסה — השאר מסומן והשתמש בכפתור
+                    ❄️ <strong>הקפא</strong> בטבלה.
+                  </p>
+                </>
               )}
             </div>
             <div className="modal-footer">

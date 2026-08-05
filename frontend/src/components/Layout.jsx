@@ -10,6 +10,10 @@ export default function Layout() {
   const [navOpen, setNavOpen] = useState(false);
   const initials = (user.name || '?').trim().charAt(0);
 
+  // מצב הקפאה פעיל: מוקפא וללא תאריך הפשרה שכבר חלף.
+  const frozenActive = user.is_frozen &&
+    (!user.frozen_until || new Date(user.frozen_until) >= new Date().setHours(0, 0, 0, 0));
+
   return (
     <ToastProvider>
       <div className="app-shell">
@@ -31,6 +35,17 @@ export default function Layout() {
               <div className="avatar">{initials}</div>
             </div>
           </header>
+          {frozenActive && (
+            <div style={{
+              background: '#eff6ff', borderInlineStart: '4px solid #3b82f6',
+              color: '#1e3a8a', padding: '10px 16px', margin: '12px 16px 0',
+              borderRadius: 8, fontSize: 13.5,
+            }}>
+              ❄️ החשבון שלך במצב <strong>מוקפא</strong> — אתה מחובר ויכול לעבוד כרגיל,
+              אך לא תקבל לידים חדשים בחלוקה האוטומטית
+              {user.frozen_until ? ` עד ${String(user.frozen_until).slice(0, 10)}` : ''}.
+            </div>
+          )}
           <Outlet />
         </div>
       </div>
