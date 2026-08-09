@@ -105,6 +105,8 @@ export default function Leads() {
 
   const totalPages = Math.ceil(data.total / data.limit) || 1;
   const fmt = (d) => d ? new Date(d).toLocaleDateString('he-IL') : '—';
+  const fmtTime = (d) => d
+    ? new Date(d).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '—';
 
   return (
     <div className="page">
@@ -212,6 +214,7 @@ export default function Leads() {
         <table>
           <thead>
             <tr>
+              <th>#</th>
               <th><input type="checkbox"
                 checked={data.leads.length > 0 && selected.size === data.leads.length}
                 onChange={toggleAll} /></th>
@@ -223,18 +226,19 @@ export default function Leads() {
               <th>מקור</th>
               {canAssign && <th>טלפן</th>}
               <th>נרשם</th>
-              <th>עודכן</th>
+              <th>שעה</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={canAssign ? 10 : 9} className="table-empty">טוען...</td></tr>
+              <tr><td colSpan={canAssign ? 11 : 10} className="table-empty">טוען...</td></tr>
             ) : data.leads.length === 0 ? (
-              <tr><td colSpan={canAssign ? 10 : 9} className="table-empty">לא נמצאו לידים</td></tr>
-            ) : data.leads.map((l) => (
+              <tr><td colSpan={canAssign ? 11 : 10} className="table-empty">לא נמצאו לידים</td></tr>
+            ) : data.leads.map((l, i) => (
               <tr key={l.id} className={selected.has(l.id) ? 'selected' : ''}
                 onClick={() => setModal({ leadId: l.id })} style={{ cursor: 'pointer' }}>
+                <td data-label="#" className="muted">{(page - 1) * data.limit + i + 1}</td>
                 <td data-label="בחירה" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" checked={selected.has(l.id)}
                     onChange={() => toggleSelect(l.id)} />
@@ -279,7 +283,7 @@ export default function Leads() {
                 <td data-label="מקור">{l.utm_source || l.source || '—'}</td>
                 {canAssign && <td data-label="טלפן">{l.assigned_to_name || <span className="muted">לא משויך</span>}</td>}
                 <td data-label="נרשם">{fmt(l.created_at)}</td>
-                <td data-label="עודכן">{fmt(l.updated_at)}</td>
+                <td data-label="שעה">{fmtTime(l.created_at)}</td>
                 <td data-label="פעולות" onClick={(e) => e.stopPropagation()}>
                   <button className="btn btn-sm btn-danger" title="מחיקה"
                     onClick={(e) => removeLead(l.id, e)}>🗑️</button>
