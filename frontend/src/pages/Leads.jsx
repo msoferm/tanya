@@ -91,6 +91,19 @@ export default function Leads() {
     }
   };
 
+  const bulkDelete = async () => {
+    if (!selected.size) return;
+    if (!window.confirm(`למחוק ${selected.size} לידים לצמיתות? פעולה זו אינה הפיכה.`)) return;
+    try {
+      const r = await leadsAPI.bulkDelete([...selected]);
+      toast.success(`${r.data.deleted} לידים נמחקו`);
+      setSelected(new Set());
+      load();
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
+  };
+
   const removeLead = async (id, e) => {
     e.stopPropagation();
     if (!window.confirm('למחוק את הליד?')) return;
@@ -205,6 +218,7 @@ export default function Leads() {
             </select>
           )}
           <button className="btn btn-primary" onClick={applyBulk}>החל</button>
+          <button className="btn btn-danger" onClick={bulkDelete}>🗑️ מחק נבחרים</button>
           <button className="btn btn-ghost" onClick={() => setSelected(new Set())}>ביטול בחירה</button>
         </div>
       )}

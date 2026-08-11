@@ -41,6 +41,7 @@ export const leadsAPI = {
   create: (data) => api.post('/leads', data),
   update: (id, data) => api.put(`/leads/${id}`, data),
   bulk: (data) => api.patch('/leads/bulk', data),
+  bulkDelete: (ids) => api.post('/leads/bulk-delete', { ids }),
   remove: (id) => api.delete(`/leads/${id}`),
 };
 

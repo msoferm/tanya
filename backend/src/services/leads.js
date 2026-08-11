@@ -116,7 +116,9 @@ async function createLead(client, data, options = {}) {
         [duplicateOf]
       );
       if (existingDup.rows[0]) {
-        // יש כבר ליד כפול - נעדכן אותו במקום ליצור חדש
+        // יש כבר ליד כפול - נעדכן אותו במקום ליצור חדש.
+        // created_at = NOW() כדי שהליד יקפוץ לראש הרשימה בכל שליחה חוזרת
+        // (למשל ליד ישן מטיקטוק שנרשם שוב דרך הטופס).
         existingDuplicateId = existingDup.rows[0].id;
         await client.query(
           `UPDATE leads SET
@@ -127,6 +129,7 @@ async function createLead(client, data, options = {}) {
              utm_content  = COALESCE($5, utm_content),
              landing_page = COALESCE($6, landing_page),
              notes        = COALESCE($7, notes),
+             created_at   = NOW(),
              updated_at   = NOW()
            WHERE id = $8`,
           [newUtm.utm_source, newUtm.utm_medium, newUtm.utm_campaign,

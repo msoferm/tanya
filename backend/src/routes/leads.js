@@ -253,6 +253,30 @@ router.put('/:id', async (req, res, next) => {
        WHERE id = $${i} RETURNING *`, vals
     );
 
+    // אם שונה השיוך - מעבירים יחד את כל "המשפחה": הליד המקורי + כל הכפולים שלו.
+    // כך העברת ליד כפול לטלפן אחר מעבירה גם את הליד המקורי (ולהפך), בלי צורך
+    // לחפש ולהעביר ידנית את הליד השני.
+    if (body.assigned_to !== undefined &&
+        Number(body.assigned_to || 0) !== Number(lead.assigned_to || 0)) {
+      const newAssignee = (body.assigned_to === '' || body.assigned_to == null)
+        ? null : body.assigned_to;
+      const originalId = lead.duplicate_of || lead.id;
+      const fam = await db.query(
+        `UPDATE leads SET assigned_to = $1, updated_at = NOW()
+         WHERE (id = $2 OR duplicate_of = $2) AND id <> $3
+         RETURNING id`,
+        [newAssignee, originalId, lead.id]
+      );
+      if (fam.rows.length) {
+        await db.query(
+          `INSERT INTO lead_history (lead_id, user_id, action, details)
+           SELECT id, $1, 'reassigned', 'שויך יחד עם ליד מקושר (כפול/מקורי)'
+           FROM leads WHERE id = ANY($2::int[])`,
+          [req.user.id, fam.rows.map((r) => r.id)]
+        );
+      }
+    }
+
     // רישום שינוי סטטוס ביומן
     if (body.status_id && Number(body.status_id) !== lead.status_id) {
       await db.query(
@@ -315,7 +339,40 @@ router.patch('/bulk', async (req, res, next) => {
     }
     sql += ' RETURNING id';
     const { rows } = await db.query(sql, params);
+
+    // שיוך מרובה מעביר גם את המשפחות (מקורי + כפולים) של הלידים שנבחרו,
+    // כדי שליד כפול והמקורי שלו יישארו תמיד אצל אותו טלפן.
+    if (assigned_to !== undefined && req.user.role !== 'telephonist') {
+      await db.query(
+        `UPDATE leads SET assigned_to = $1, updated_at = NOW()
+         WHERE COALESCE(duplicate_of, id) IN (
+           SELECT COALESCE(duplicate_of, id) FROM leads WHERE id = ANY($2::int[])
+         )`,
+        [assigned_to || null, ids]
+      );
+    }
     res.json({ updated: rows.length, promotedToCustomer: promoteToCustomer });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** POST /api/leads/bulk-delete - מחיקה מרובה. טלפן מוחק רק לידים שלו. */
+router.post('/bulk-delete', async (req, res, next) => {
+  try {
+    const { ids } = req.body;
+    if (!Array.isArray(ids) || !ids.length) {
+      return res.status(400).json({ error: 'לא נבחרו לידים' });
+    }
+    const params = [ids];
+    let sql = `DELETE FROM leads WHERE id = ANY($1::int[])`;
+    if (req.user.role === 'telephonist') {
+      params.push(req.user.id);
+      sql += ` AND assigned_to = $2`;
+    }
+    sql += ' RETURNING id';
+    const { rows } = await db.query(sql, params);
+    res.json({ deleted: rows.length });
   } catch (err) {
     next(err);
   }
