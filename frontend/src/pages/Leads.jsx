@@ -23,10 +23,11 @@ function filtersFromUrl(searchParams) {
   return initial;
 }
 
-export default function Leads() {
+export default function Leads({ cycle = 'current', title = 'לידים' }) {
   const { user } = useAuth();
   const toast = useToast();
   const canAssign = user.role !== 'telephonist';
+  const isPrev = cycle === 'prev7';
   const [searchParams] = useSearchParams();
 
   const [filters, setFilters] = useState(() => filtersFromUrl(searchParams));
@@ -47,11 +48,11 @@ export default function Leads() {
 
   const load = useCallback(() => {
     setLoading(true);
-    leadsAPI.list({ ...filters, page })
+    leadsAPI.list({ ...filters, cycle, page })
       .then((r) => setData(r.data))
       .catch((err) => toast.error(errMsg(err)))
       .finally(() => setLoading(false));
-  }, [filters, page]);
+  }, [filters, page, cycle]);
 
   // טעינה מחדש בכל שינוי סינון (עם השהיה קצרה לחיפוש)
   useEffect(() => {
@@ -125,12 +126,16 @@ export default function Leads() {
     <div className="page">
       <div className="page-header">
         <div>
-          <div className="page-title">לידים</div>
-          <div className="page-subtitle">{data.total} לידים במערכת</div>
+          <div className="page-title">{title}</div>
+          <div className="page-subtitle">
+            {data.total} לידים{isPrev ? ' (נרשמו לפני 1.7.2026)' : ' במערכת'}
+          </div>
         </div>
-        <button className="btn btn-primary" onClick={() => setModal({ isNew: true })}>
-          + ליד חדש
-        </button>
+        {!isPrev && (
+          <button className="btn btn-primary" onClick={() => setModal({ isNew: true })}>
+            + ליד חדש
+          </button>
+        )}
       </div>
 
       {/* סרגל חיפוש וסינון */}

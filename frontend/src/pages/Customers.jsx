@@ -14,7 +14,7 @@ export default function Customers() {
   const canAssign = user.role !== 'telephonist';
 
   const [filters, setFilters] = useState({
-    q: '', assigned_to: '', sort: 'created_desc',
+    q: '', assigned_to: '', sort: 'purchased_desc',
   });
   const [data, setData] = useState({ leads: [], total: 0, page: 1, limit: 50 });
   const [statuses, setStatuses] = useState([]);
@@ -93,6 +93,8 @@ export default function Customers() {
             <label>מיון</label>
             <select className="select" value={filters.sort}
               onChange={(e) => setFilter('sort', e.target.value)}>
+              <option value="purchased_desc">רכשו אחרונים (תאריך רכישה)</option>
+              <option value="purchased_asc">רכשו ראשונים (תאריך רכישה)</option>
               <option value="created_desc">נרשמו אחרונים</option>
               <option value="created_asc">נרשמו ראשונים</option>
               <option value="updated_desc">עודכנו לאחרונה</option>

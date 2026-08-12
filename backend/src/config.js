@@ -9,6 +9,10 @@ module.exports = {
     expiresIn: process.env.JWT_EXPIRES_IN || '12h',
   },
   webhookToken: process.env.WEBHOOK_TOKEN || 'dev_webhook_token',
+  // תאריך פיצול המחזורים: לידים לפני התאריך שייכים ל"מחזור 7" (היסטורי),
+  // לידים מהתאריך והלאה הם המחזור הנוכחי. משפיע על תצוגת הלידים, זיהוי
+  // כפילויות (רק בתוך המחזור הנוכחי) והסטטיסטיקות. שעון ישראל (+03).
+  cycleCutoff: process.env.CYCLE_CUTOFF || '2026-07-01T00:00:00+03:00',
   db: {
     // אם הוגדר DATABASE_URL (למשל Supabase) הוא קודם לפרמטרים הבדידים
     connectionString: process.env.DATABASE_URL || null,

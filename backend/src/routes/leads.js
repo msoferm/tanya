@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const config = require('../config');
 const { authenticate } = require('../middleware/auth');
 const { createLead } = require('../services/leads');
 const { normalizePhone, digitsOnly, toWhatsApp } = require('../utils/phone');
@@ -34,11 +35,21 @@ router.get('/', async (req, res, next) => {
       q, status_id, assigned_to, source, is_customer,
       attended_webinar, attended_open_day,
       date_from, date_to, sort = 'created_desc',
-      page = 1, limit = 50,
+      cycle, page = 1, limit = 50,
     } = req.query;
 
     const params = [];
     const where = [visibilityClause(req.user, params)];
+
+    // פיצול מחזורים: 'current' = מהתאריך והלאה, 'prev7' = לפני התאריך.
+    // ללא פרמטר (או 'all') - ללא סינון מחזור (למשל במסך לקוחות).
+    if (cycle === 'current') {
+      params.push(config.cycleCutoff);
+      where.push(`l.created_at >= $${params.length}::timestamptz`);
+    } else if (cycle === 'prev7') {
+      params.push(config.cycleCutoff);
+      where.push(`l.created_at < $${params.length}::timestamptz`);
+    }
 
     if (q && q.trim()) {
       // חיפוש לפי שם, מייל או טלפון - כולל חצי מספר טלפון.
@@ -74,6 +85,8 @@ router.get('/', async (req, res, next) => {
       created_asc: 'l.created_at ASC',
       updated_desc: 'l.updated_at DESC',
       name_asc: 'l.name ASC',
+      purchased_desc: 'l.purchased_at DESC NULLS LAST',
+      purchased_asc: 'l.purchased_at ASC NULLS LAST',
     };
     const orderBy = orderMap[sort] || orderMap.created_desc;
 

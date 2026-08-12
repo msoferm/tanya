@@ -4,6 +4,7 @@
  */
 const { normalizePhone } = require('../utils/phone');
 const { pickTelephonist } = require('./distribution');
+const config = require('../config');
 
 /** מחזיר את מזהה סטטוס ברירת המחדל (הראשון לפי סדר) */
 async function defaultStatusId(client) {
@@ -65,13 +66,16 @@ async function createLead(client, data, options = {}) {
   let duplicateOf = null;
   let existingDuplicateId = null;
   if (phoneNorm || email) {
+    // זיהוי כפילות רק בתוך המחזור הנוכחי (מ-cycleCutoff). ליד שקיים רק
+    // ב"מחזור 7" (לפני התאריך) לא ייחשב כפילות - הוא ייכנס כליד חדש.
     const dup = await client.query(
       `SELECT * FROM leads
        WHERE duplicate_of IS NULL
+         AND created_at >= $3::timestamptz
          AND (($1::text IS NOT NULL AND phone_normalized = $1)
               OR ($2::text IS NOT NULL AND lower(email) = $2))
        LIMIT 1`,
-      [phoneNorm, email]
+      [phoneNorm, email, config.cycleCutoff]
     );
     if (dup.rows[0]) {
       duplicateOf = dup.rows[0].id;

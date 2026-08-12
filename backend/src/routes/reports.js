@@ -4,6 +4,7 @@
  */
 const express = require('express');
 const db = require('../db');
+const config = require('../config');
 const { authenticate, isManagerOrLead } = require('../middleware/auth');
 
 const router = express.Router();
@@ -49,7 +50,10 @@ function periodStart(period) {
 router.get('/telephonists', isManagerOrLead, async (req, res, next) => {
   try {
     const period = req.query.period || 'month';
-    const start = periodStart(period);
+    // לא סופרים לידים מלפני פיצול המחזור - הסטטיסטיקות רק מהמחזור הנוכחי.
+    const cutoff = new Date(config.cycleCutoff);
+    const rawStart = periodStart(period);
+    const start = rawStart < cutoff ? cutoff : rawStart;
 
     // מדדי בסיס לכל טלפן: לידים בטווח, סגירות, נוכחות
     const baseQuery = `

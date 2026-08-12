@@ -8,6 +8,7 @@ import { useToast } from './Toast.jsx';
 const NAV = [
   { to: '/dashboard', icon: '📊', label: 'דשבורד', roles: ['team_lead', 'manager', 'super_admin'] },
   { to: '/leads', icon: '👥', label: 'לידים', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
+  { to: '/leads-cycle7', icon: '🗂️', label: 'לידים מחזור 7', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
   { to: '/customers', icon: '💎', label: 'לקוחות', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
   { to: '/reminders', icon: '⏰', label: 'תזכורות', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
   { to: '/calendar', icon: '📅', label: 'לוח שנה', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },

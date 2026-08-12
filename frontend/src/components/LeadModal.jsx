@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { toWa } from '../util.js';
 import { leadsAPI, remindersAPI, integrationsAPI, whatsappAPI, paymentsAPI, messagesAPI, usersAPI, errMsg } from '../api';
 import { useToast } from './Toast.jsx';
 import { useAuth } from '../auth.jsx';
@@ -264,14 +265,17 @@ export default function LeadModal({ leadId, isNew, statuses, agents, onClose, on
     }
   };
 
-  const waLink = detail?.whatsapp ? `https://wa.me/${detail.whatsapp}` : null;
+  // מספר וואטסאפ - מהליד השמור, ואם אין (ליד חדש/לא נטען) מחושב מהטלפון בטופס.
+  // כך כפתור ההתכתבות עובד תמיד כשיש טלפון, ולא נשאר אפור.
+  const waNumber = detail?.whatsapp || toWa(form.phone);
+  const waLink = waNumber ? `https://wa.me/${waNumber}` : null;
 
   /** פותח את WhatsApp Web עם תבנית מוכנה (מחליף פלייסהולדרים אוטומטית) */
   const sendWaTemplate = (template) => {
-    if (!detail?.whatsapp) return;
-    const text = fillTemplate(template.body, detail, user);
+    if (!waNumber) return;
+    const text = fillTemplate(template.body, detail || form, user);
     window.open(
-      `https://wa.me/${detail.whatsapp}?text=${encodeURIComponent(text)}`,
+      `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`,
       '_blank'
     );
     setWaMenuOpen(false);
@@ -855,7 +859,7 @@ export default function LeadModal({ leadId, isNew, statuses, agents, onClose, on
                   style={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}>
                   💬 וואטסאפ
                 </a>
-                {waTemplates.length > 0 && (
+                {detail && waTemplates.length > 0 && (
                   <button
                     type="button"
                     className="btn btn-wa"
@@ -872,7 +876,7 @@ export default function LeadModal({ leadId, isNew, statuses, agents, onClose, on
                   </button>
                 )}
               </div>
-              {waMenuOpen && waTemplates.length > 0 && (
+              {waMenuOpen && detail && waTemplates.length > 0 && (
                 <div
                   className="card"
                   style={{

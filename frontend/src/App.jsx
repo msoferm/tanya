@@ -42,6 +42,7 @@ export default function App() {
       <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route path="/" element={<Navigate to={home} />} />
         <Route path="/leads" element={<Leads />} />
+        <Route path="/leads-cycle7" element={<Leads cycle="prev7" title="לידים מחזור 7" />} />
         <Route path="/customers" element={<Customers />} />
         <Route path="/reminders" element={<Reminders />} />
         <Route path="/calendar" element={<Calendar />} />
