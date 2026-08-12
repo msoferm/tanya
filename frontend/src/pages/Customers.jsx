@@ -110,6 +110,7 @@ export default function Customers() {
           <table>
             <thead>
               <tr>
+                <th>#</th>
                 <th>שם</th>
                 <th>מייל</th>
                 <th>טלפון</th>
@@ -124,13 +125,14 @@ export default function Customers() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={canAssign ? 10 : 9} className="hint" style={{ padding: 24, textAlign: 'center' }}>טוען...</td></tr>
+                <tr><td colSpan={canAssign ? 11 : 10} className="hint" style={{ padding: 24, textAlign: 'center' }}>טוען...</td></tr>
               ) : data.leads.length === 0 ? (
-                <tr><td colSpan={canAssign ? 10 : 9} className="hint" style={{ padding: 24, textAlign: 'center' }}>
+                <tr><td colSpan={canAssign ? 11 : 10} className="hint" style={{ padding: 24, textAlign: 'center' }}>
                   אין לקוחות במערכת עדיין. כשליד עובר לסטטוס "סגר/רכש" הוא מופיע כאן.
                 </td></tr>
-              ) : data.leads.map((l) => (
+              ) : data.leads.map((l, i) => (
                 <tr key={l.id} style={{ cursor: 'pointer' }} onClick={() => openEdit(l)}>
+                  <td data-label="#" className="muted">{(page - 1) * data.limit + i + 1}</td>
                   <td data-label="שם" style={{ fontWeight: 600 }}>
                     {l.name || '—'}
                     {l.duplicate_of && (
