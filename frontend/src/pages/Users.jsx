@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { usersAPI, errMsg } from '../api';
 import { useToast } from '../components/Toast.jsx';
-import { ROLE_LABELS } from '../auth.jsx';
+import { ROLE_LABELS, useAuth } from '../auth.jsx';
 
-const EMPTY = { name: '', email: '', password: '', role: 'telephonist', phone: '' };
+const EMPTY = { name: '', email: '', password: '', confirm: '', role: 'telephonist', phone: '' };
 
 export default function Users() {
   const toast = useToast();
+  const { user: me } = useAuth();
   const [list, setList] = useState([]);
   const [modal, setModal] = useState(null); // {form, editId}
 
@@ -18,7 +19,7 @@ export default function Users() {
   const openEdit = (u) => setModal({
     editId: u.id,
     form: {
-      name: u.name, email: u.email, password: '', role: u.role,
+      name: u.name, email: u.email, password: '', confirm: '', role: u.role,
       phone: u.phone || '', is_active: u.is_active,
     },
   });
@@ -45,7 +46,19 @@ export default function Users() {
   };
 
   const save = async () => {
-    const { editId, form } = modal;
+    const { editId } = modal;
+    const { confirm, ...form } = modal.form;
+    if (form.password || confirm || !editId) {
+      if (form.password.length < 6) return toast.error('הסיסמה חייבת להכיל לפחות 6 תווים');
+      if (form.password !== confirm) return toast.error('הסיסמאות אינן תואמות');
+    }
+    if (editId && form.password) {
+      const who = editId === me.id ? 'החשבון שלך' : form.name;
+      if (!window.confirm(
+        `להחליף את הסיסמה של ${who} (${form.email})?\n\n` +
+        'הסיסמה הקודמת תפסיק לעבוד לכל מי שמשתמש בחשבון הזה.'
+      )) return;
+    }
     try {
       if (editId) {
         const payload = { ...form };
@@ -163,10 +176,27 @@ export default function Users() {
               </div>
               <div className="field">
                 <label>{modal.editId ? 'סיסמה חדשה (אופציונלי)' : 'סיסמה'}</label>
-                <input className="input" type="text" value={modal.form.password}
+                <input className="input" type="text" dir="ltr" autoComplete="off"
+                  value={modal.form.password}
                   onChange={(e) => setF('password', e.target.value)}
                   placeholder={modal.editId ? 'להשארה ריקה ללא שינוי' : ''} />
               </div>
+              {(!modal.editId || modal.form.password) && (
+                <div className="field">
+                  <label>אימות סיסמה</label>
+                  <input className="input" type="text" dir="ltr" autoComplete="off"
+                    value={modal.form.confirm}
+                    onChange={(e) => setF('confirm', e.target.value)} />
+                  {modal.form.confirm && modal.form.confirm !== modal.form.password && (
+                    <div className="error-msg" style={{ marginTop: 6 }}>הסיסמאות אינן תואמות</div>
+                  )}
+                  {modal.editId && (
+                    <p className="hint">
+                      ⚠️ הסיסמה הקודמת תפסיק לעבוד לכל מי שמשתמש בחשבון הזה.
+                    </p>
+                  )}
+                </div>
+              )}
               {modal.editId && (
                 <>
                   <label className="checkbox-row">

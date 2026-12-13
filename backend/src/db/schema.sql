@@ -208,6 +208,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS is_frozen     BOOLEAN NOT NULL DEFAUL
 ALTER TABLE users ADD COLUMN IF NOT EXISTS frozen_until  DATE;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS frozen_reason VARCHAR(200);
 
+-- מועד הבקשה האחרונה לאיפוס סיסמה (להגבלת קצב שליחת המיילים)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_requested_at TIMESTAMPTZ;
+
 -- ---------- שדות נוספים מהמערכת הישנה ----------
 -- שם פרטי + שם משפחה (מעודכן גם name המאוחד אם מסופקים)
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS first_name        VARCHAR(80);

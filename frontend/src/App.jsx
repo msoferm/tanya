@@ -3,6 +3,8 @@ import { useAuth } from './auth.jsx';
 import Layout from './components/Layout.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Login from './pages/Login.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Leads from './pages/Leads.jsx';
 import Customers from './pages/Customers.jsx';
@@ -34,6 +36,9 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to={home} /> : <Login />} />
+
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       {/* דפי תוצאת סליקה - נטענים בתוך iframe של CardCom, ללא layout/auth */}
       <Route path="/payment/success" element={<PaymentResult status="success" />} />

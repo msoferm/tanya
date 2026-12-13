@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
 import { errMsg } from '../api';
 
@@ -53,6 +54,9 @@ export default function Login() {
           disabled={busy}>
           {busy ? 'מתחבר...' : 'כניסה למערכת'}
         </button>
+        <p style={{ textAlign: 'center', marginTop: 14, fontSize: 13 }}>
+          <Link to="/forgot-password">שכחתי סיסמה</Link>
+        </p>
       </form>
     </div>
   );

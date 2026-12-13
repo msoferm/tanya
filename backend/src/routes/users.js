@@ -67,6 +67,9 @@ router.put('/:id', isSuperAdmin, async (req, res, next) => {
     if (role && !ROLES.includes(role)) {
       return res.status(400).json({ error: 'תפקיד לא תקין' });
     }
+    if (password && password.length < 6) {
+      return res.status(400).json({ error: 'הסיסמה חייבת להכיל לפחות 6 תווים' });
+    }
     const fields = [];
     const vals = [];
     let i = 1;

@@ -81,6 +81,8 @@ module.exports = {
     user: process.env.SMTP_USER || '',
     pass: process.env.SMTP_PASS || '',
     from: process.env.MAIL_FROM || 'אקדמיה לתניא',
+    // תיבה אחת שאליה מגיעות כל בקשות איפוס הסיסמה של משתמשי המערכת
+    passwordResetTo: process.env.PASSWORD_RESET_EMAIL || '',
     get enabled() {
       return Boolean(this.host && this.user && this.pass);
     },
