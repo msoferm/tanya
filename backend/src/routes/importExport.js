@@ -2,7 +2,7 @@ const express = require('express');
 const Busboy = require('busboy');
 const db = require('../db');
 const { authenticate, isManager, isSuperAdmin } = require('../middleware/auth');
-const { parseBuffer, mapRow, buildLeadsWorkbook, FIELD_LABELS } = require('../services/excel');
+const { parseBuffer, mapRow, buildLeadsWorkbook, FIELD_LABELS, EXPORT_ONLY_LABELS } = require('../services/excel');
 const { createLead } = require('../services/leads');
 const { normalizePhone } = require('../utils/phone');
 
@@ -53,7 +53,10 @@ function parseMultipart(req) {
 
 /** רשימת השדות הזמינים לייבוא/ייצוא */
 router.get('/fields', (req, res) => {
-  res.json(Object.entries(FIELD_LABELS).map(([key, label]) => ({ key, label })));
+  res.json([
+    ...Object.entries(FIELD_LABELS).map(([key, label]) => ({ key, label })),
+    ...Object.entries(EXPORT_ONLY_LABELS).map(([key, label]) => ({ key, label, exportOnly: true })),
+  ]);
 });
 
 /**
@@ -194,10 +197,27 @@ router.get('/export', isManager, async (req, res, next) => {
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
     const { rows } = await db.query(`
-      SELECT l.*, s.name AS status, u.name AS assigned_to_name
+      SELECT l.*, s.name AS status, u.name AS assigned_to_name,
+             to_char(fs.created_at AT TIME ZONE 'Asia/Jerusalem', 'YYYY-MM-DD HH24:MI')
+               AS first_status_change_at,
+             fs.user_name AS first_status_change_by,
+             -- מספר (לא טקסט) כדי שאפשר יהיה לחשב ממוצע באקסל. ריק אם יצא שלילי:
+             -- ליד כפול שנשלח שוב מקבל created_at חדש, אחרי השינוי הראשון.
+             CASE WHEN fs.created_at >= l.created_at
+                  THEN ROUND(EXTRACT(EPOCH FROM (fs.created_at - l.created_at)) / 3600.0, 1)::float8
+             END AS hours_to_first_status_change
       FROM leads l
       LEFT JOIN lead_statuses s ON s.id = l.status_id
       LEFT JOIN users u ON u.id = l.assigned_to
+      -- שינוי הסטטוס הראשון מתוך יומן הפעילות (שעון ישראל)
+      LEFT JOIN LATERAL (
+        SELECT h.created_at, hu.name AS user_name
+        FROM lead_history h
+        LEFT JOIN users hu ON hu.id = h.user_id
+        WHERE h.lead_id = l.id AND h.action = 'status_change'
+        ORDER BY h.created_at, h.id
+        LIMIT 1
+      ) fs ON TRUE
       ${whereSql}
       ORDER BY l.created_at DESC
     `, params);

@@ -343,6 +343,12 @@ router.patch('/bulk', async (req, res, next) => {
     }
     if (!sets.length) return res.status(400).json({ error: 'לא נבחר ערך לעדכון' });
 
+    // הלידים שהסטטוס שלהם באמת משתנה - לרישום ביומן אחרי העדכון
+    const changing = status_id ? (await db.query(
+      `SELECT id FROM leads WHERE id = ANY($1::int[]) AND status_id IS DISTINCT FROM $2`,
+      [ids, status_id]
+    )).rows.map((r) => r.id) : [];
+
     params.push(ids);
     let sql = `UPDATE leads SET ${sets.join(', ')}, updated_at = NOW()
                WHERE id = ANY($${i++})`;
@@ -352,6 +358,17 @@ router.patch('/bulk', async (req, res, next) => {
     }
     sql += ' RETURNING id';
     const { rows } = await db.query(sql, params);
+
+    const logged = rows.map((r) => r.id).filter((id) => changing.includes(id));
+    if (logged.length) {
+      await db.query(
+        `INSERT INTO lead_history (lead_id, user_id, action, details)
+         SELECT id, $1, 'status_change', $2 FROM unnest($3::int[]) AS id`,
+        [req.user.id,
+         promoteToCustomer ? 'סטטוס עודכן (עריכה מרובה) + הועבר ללקוחות' : 'סטטוס עודכן (עריכה מרובה)',
+         logged]
+      );
+    }
 
     // שיוך מרובה מעביר גם את המשפחות (מקורי + כפולים) של הלידים שנבחרו,
     // כדי שליד כפול והמקורי שלו יישארו תמיד אצל אותו טלפן.

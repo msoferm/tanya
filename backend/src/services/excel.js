@@ -68,6 +68,14 @@ const FIELD_LABELS = {
   updated_at: 'עדכון אחרון',
 };
 
+// שדות לייצוא בלבד - מחושבים מיומן הפעילות, ולא ניתנים לייבוא
+const EXPORT_ONLY_LABELS = {
+  first_status_change_at: 'שינוי סטטוס ראשון',
+  first_status_change_by: 'שינה סטטוס ראשון',
+  hours_to_first_status_change: 'שעות עד שינוי סטטוס ראשון',
+};
+const ALL_LABELS = { ...FIELD_LABELS, ...EXPORT_ONLY_LABELS };
+
 // כותרות מקובלות בקבצים נכנסים -> שם השדה במערכת (לזיהוי גמיש)
 const HEADER_ALIASES = {};
 for (const [field, label] of Object.entries(FIELD_LABELS)) {
@@ -171,7 +179,7 @@ function parseDate(v) {
 /** בונה workbook של לידים לייצוא. fields = רשימת שמות שדות שנבחרו לייצוא */
 function buildLeadsWorkbook(leads, fields) {
   const cols = (fields && fields.length ? fields : Object.keys(FIELD_LABELS))
-    .filter((f) => FIELD_LABELS[f]);
+    .filter((f) => ALL_LABELS[f]);
   const data = leads.map((lead) => {
     const row = {};
     for (const f of cols) {
@@ -179,11 +187,11 @@ function buildLeadsWorkbook(leads, fields) {
       if (typeof v === 'boolean') v = v ? 'כן' : 'לא';
       if (v instanceof Date) v = v.toISOString().slice(0, 10);
       if (v == null) v = '';
-      row[FIELD_LABELS[f]] = v;
+      row[ALL_LABELS[f]] = v;
     }
     return row;
   });
-  const ws = XLSX.utils.json_to_sheet(data, { header: cols.map((f) => FIELD_LABELS[f]) });
+  const ws = XLSX.utils.json_to_sheet(data, { header: cols.map((f) => ALL_LABELS[f]) });
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'לידים');
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
@@ -191,6 +199,7 @@ function buildLeadsWorkbook(leads, fields) {
 
 module.exports = {
   FIELD_LABELS,
+  EXPORT_ONLY_LABELS,
   HEADER_ALIASES,
   parseBuffer,
   mapRow,

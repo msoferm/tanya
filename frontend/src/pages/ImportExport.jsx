@@ -150,7 +150,9 @@ export default function ImportExport() {
                     onChange={(e) => setColumnMap({ ...columnMap, [h]: e.target.value })}>
                     <option value="">אוטומטי</option>
                     <option value="__ignore__">להתעלם</option>
-                    {fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+                    {fields.filter((f) => !f.exportOnly).map((f) => (
+                      <option key={f.key} value={f.key}>{f.label}</option>
+                    ))}
                   </select>
                 </div>
               ))}
