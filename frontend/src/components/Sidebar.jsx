@@ -3,25 +3,28 @@ import { NavLink, useLocation } from 'react-router-dom';
 import { useAuth, ROLE_LABELS } from '../auth.jsx';
 import { messagesAPI } from '../api';
 import { useToast } from './Toast.jsx';
+import NavIcon from './NavIcons.jsx';
 
 // כל פריטי התפריט עם התפקידים שמורשים לראות אותם
+const ALL = ['telephonist', 'team_lead', 'manager', 'super_admin'];
+const MGMT = ['team_lead', 'manager', 'super_admin'];
 const NAV = [
-  { to: '/dashboard', icon: '📊', label: 'דשבורד', roles: ['team_lead', 'manager', 'super_admin'] },
-  { to: '/leads', icon: '👥', label: 'לידים', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
-  { to: '/leads-cycle8', icon: '🗂️', label: 'לידים מחזור 8', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
-  { to: '/leads-cycle7', icon: '🗂️', label: 'לידים מחזור 7', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
-  { to: '/customers', icon: '💎', label: 'לקוחות', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
-  { to: '/reminders', icon: '⏰', label: 'תזכורות', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
-  { to: '/calendar', icon: '📅', label: 'לוח שנה', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
-  { to: '/messages', icon: '💌', label: 'הודעות', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'], badge: 'unread' },
-  { to: '/whatsapp-templates', icon: '💬', label: 'תבניות וואטסאפ', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
-  { to: '/reports', icon: '📈', label: 'דוח ביצועים', roles: ['team_lead', 'manager', 'super_admin'] },
-  { to: '/useful', icon: '⭐', label: 'שימושי', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
-  { to: '/work-hours', icon: '🕐', label: 'שעות עבודה', roles: ['telephonist', 'team_lead', 'manager', 'super_admin'] },
-  { to: '/statuses', icon: '🏷️', label: 'סטטוסים', roles: ['manager', 'super_admin'] },
-  { to: '/users', icon: '🧑‍💼', label: 'משתמשים', roles: ['super_admin'] },
-  { to: '/import-export', icon: '📁', label: 'ייבוא / ייצוא', roles: ['super_admin'] },
-  { to: '/settings', icon: '⚙️', label: 'הגדרות ואינטגרציות', roles: ['super_admin'] },
+  { to: '/dashboard', icon: 'dashboard', label: 'דשבורד', roles: MGMT },
+  { to: '/leads', icon: 'leads', label: 'לידים', roles: ALL },
+  { to: '/leads-cycle8', icon: 'archive', label: 'לידים מחזור 8', short: 'מחזור 8', roles: ALL },
+  { to: '/leads-cycle7', icon: 'archive', label: 'לידים מחזור 7', short: 'מחזור 7', roles: ALL },
+  { to: '/customers', icon: 'gem', label: 'לקוחות', roles: ALL },
+  { to: '/reminders', icon: 'alarm', label: 'תזכורות', roles: ALL },
+  { to: '/calendar', icon: 'calendar', label: 'לוח שנה', roles: ALL },
+  { to: '/messages', icon: 'mail', label: 'הודעות', roles: ALL, badge: 'unread' },
+  { to: '/whatsapp-templates', icon: 'chat', label: 'תבניות וואטסאפ', short: 'וואטסאפ', roles: ALL },
+  { to: '/reports', icon: 'chart', label: 'דוח ביצועים', short: 'ביצועים', roles: MGMT },
+  { to: '/useful', icon: 'star', label: 'שימושי', roles: ALL },
+  { to: '/work-hours', icon: 'clock', label: 'שעות עבודה', roles: ALL },
+  { to: '/statuses', icon: 'tag', label: 'סטטוסים', roles: ['manager', 'super_admin'] },
+  { to: '/users', icon: 'userCog', label: 'משתמשים', roles: ['super_admin'] },
+  { to: '/import-export', icon: 'transfer', label: 'ייבוא / ייצוא', short: 'ייבוא/ייצוא', roles: ['super_admin'] },
+  { to: '/settings', icon: 'sliders', label: 'הגדרות ואינטגרציות', short: 'הגדרות', roles: ['super_admin'] },
 ];
 
 export default function Sidebar({ open, onClose }) {
@@ -73,8 +76,8 @@ export default function Sidebar({ open, onClose }) {
   return (
     <aside className={`sidebar ${open ? 'open' : ''}`}>
       <div className="sidebar-brand">
-        <span className="dot" />
-        <span>אקדמיה לתניא</span>
+        <span className="brand-mark">ת</span>
+        <span className="brand-name">אקדמיה לתניא</span>
         <button className="sidebar-x" aria-label="סגירה" onClick={onClose}>×</button>
       </div>
       <nav className="sidebar-nav">
@@ -83,24 +86,21 @@ export default function Sidebar({ open, onClose }) {
             key={item.to}
             to={item.to}
             onClick={onClose}
+            title={item.label}
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
-            <span className="nav-icon">{item.icon}</span>
-            <span style={{ flex: 1 }}>{item.label}</span>
-            {item.badge === 'unread' && unread > 0 && (
-              <span style={{
-                background: 'var(--red)', color: '#fff',
-                borderRadius: 999, padding: '1px 7px',
-                fontSize: 11, fontWeight: 700,
-              }}>{unread}</span>
-            )}
+            <span className="nav-icon">
+              <NavIcon name={item.icon} />
+              {item.badge === 'unread' && unread > 0 && (
+                <span className="nav-badge">{unread > 99 ? '99+' : unread}</span>
+              )}
+            </span>
+            <span className="nav-label nav-label-short">{item.short || item.label}</span>
+            <span className="nav-label nav-label-full">{item.label}</span>
           </NavLink>
         ))}
       </nav>
-      <div className="sidebar-footer">
-        מערכת ניהול לידים<br />
-        {ROLE_LABELS[user.role]}
-      </div>
+      <div className="sidebar-footer">{ROLE_LABELS[user.role]}</div>
     </aside>
   );
 }
