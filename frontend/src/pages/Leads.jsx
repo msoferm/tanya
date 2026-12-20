@@ -27,7 +27,8 @@ export default function Leads({ cycle = 'current', title = 'לידים' }) {
   const { user } = useAuth();
   const toast = useToast();
   const canAssign = user.role !== 'telephonist';
-  const isPrev = cycle === 'prev7';
+  const isPrev = cycle === 'prev7' || cycle === 'prev8';
+  const PREV_NOTE = { prev7: ' (נרשמו לפני 1.7.2026)', prev8: ' (נרשמו בין 1.7.2026 ל-6.12.2026)' };
   const [searchParams] = useSearchParams();
 
   const [filters, setFilters] = useState(() => filtersFromUrl(searchParams));
@@ -128,7 +129,7 @@ export default function Leads({ cycle = 'current', title = 'לידים' }) {
         <div>
           <div className="page-title">{title}</div>
           <div className="page-subtitle">
-            {data.total} לידים{isPrev ? ' (נרשמו לפני 1.7.2026)' : ' במערכת'}
+            {data.total} לידים{isPrev ? PREV_NOTE[cycle] : ' במערכת'}
           </div>
         </div>
         {!isPrev && (

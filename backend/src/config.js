@@ -9,10 +9,14 @@ module.exports = {
     expiresIn: process.env.JWT_EXPIRES_IN || '12h',
   },
   webhookToken: process.env.WEBHOOK_TOKEN || 'dev_webhook_token',
-  // תאריך פיצול המחזורים: לידים לפני התאריך שייכים ל"מחזור 7" (היסטורי),
-  // לידים מהתאריך והלאה הם המחזור הנוכחי. משפיע על תצוגת הלידים, זיהוי
-  // כפילויות (רק בתוך המחזור הנוכחי) והסטטיסטיקות. שעון ישראל (+03).
-  cycleCutoff: process.env.CYCLE_CUTOFF || '2026-07-01T00:00:00+03:00',
+  // פיצול המחזורים (שעון ישראל):
+  //   מחזור 7  = לפני cycle7End
+  //   מחזור 8  = מ-cycle7End ועד לפני cycleCutoff
+  //   נוכחי    = מ-cycleCutoff והלאה (מחזור 9 / קורסים נוספים)
+  // cycleCutoff משפיע על תצוגת הלידים, זיהוי כפילויות (רק בתוך המחזור
+  // הנוכחי) והסטטיסטיקות. שינוי שלו מחייב גם עדכון האינדקסים ב-schema.sql.
+  cycle7End: '2026-07-01T00:00:00+03:00',
+  cycleCutoff: process.env.CYCLE_CUTOFF || '2026-12-06T00:00:00+02:00',
   db: {
     // אם הוגדר DATABASE_URL (למשל Supabase) הוא קודם לפרמטרים הבדידים
     connectionString: process.env.DATABASE_URL || null,

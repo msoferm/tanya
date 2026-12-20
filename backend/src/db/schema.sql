@@ -286,19 +286,20 @@ CREATE INDEX IF NOT EXISTS idx_calendar_events_owner ON calendar_events (owner_i
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS duplicate_of INTEGER REFERENCES leads(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_leads_duplicate_of ON leads (duplicate_of);
 
--- אינדקסי ייחודיות למניעת כפילויות - חלים רק על המחזור הנוכחי (מ-1.7.2026).
--- כך ליד שכבר קיים ב"מחזור 7" (לפני התאריך) יכול להיכנס שוב כליד חדש
--- במחזור הנוכחי בלי להתנגש. שכפולים (duplicate_of) מוחרגים ממילא.
+-- אינדקסי ייחודיות למניעת כפילויות - חלים רק על המחזור הנוכחי
+-- (מ-6.12.2026 = config.cycleCutoff). כך ליד שכבר קיים במחזור 7 או 8
+-- יכול להיכנס שוב כליד חדש במחזור הנוכחי בלי להתנגש.
+-- שכפולים (duplicate_of) מוחרגים ממילא.
 DROP INDEX IF EXISTS uniq_leads_phone;
 DROP INDEX IF EXISTS uniq_leads_email;
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_leads_phone
   ON leads (phone_normalized)
   WHERE phone_normalized IS NOT NULL AND duplicate_of IS NULL
-    AND created_at >= '2026-07-01 00:00:00+03'::timestamptz;
+    AND created_at >= '2026-12-06 00:00:00+02'::timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_leads_email
   ON leads (lower(email))
   WHERE email IS NOT NULL AND email <> '' AND duplicate_of IS NULL
-    AND created_at >= '2026-07-01 00:00:00+03'::timestamptz;
+    AND created_at >= '2026-12-06 00:00:00+02'::timestamptz;
 
 -- ---------- מרכז "שימושי" (למנהלים) ----------
 -- קבצי סילבוס/חומרים - התוכן נשמר ישירות ב-DB (bytea) כדי להיות עצמאי

@@ -41,13 +41,18 @@ router.get('/', async (req, res, next) => {
     const params = [];
     const where = [visibilityClause(req.user, params)];
 
-    // פיצול מחזורים: 'current' = מהתאריך והלאה, 'prev7' = לפני התאריך.
+    // פיצול מחזורים: 'current' = מ-cycleCutoff והלאה, 'prev8' = מ-cycle7End
+    // ועד cycleCutoff, 'prev7' = לפני cycle7End.
     // ללא פרמטר (או 'all') - ללא סינון מחזור (למשל במסך לקוחות).
     if (cycle === 'current') {
       params.push(config.cycleCutoff);
       where.push(`l.created_at >= $${params.length}::timestamptz`);
+    } else if (cycle === 'prev8') {
+      params.push(config.cycle7End, config.cycleCutoff);
+      where.push(`l.created_at >= $${params.length - 1}::timestamptz`);
+      where.push(`l.created_at < $${params.length}::timestamptz`);
     } else if (cycle === 'prev7') {
-      params.push(config.cycleCutoff);
+      params.push(config.cycle7End);
       where.push(`l.created_at < $${params.length}::timestamptz`);
     }
 
